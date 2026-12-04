@@ -1061,7 +1061,7 @@ G.p=newCar();G.o=newCar();
 function simStep(dt){
  const p=G.p,o=G.o,mp=G.cfg&&G.cfg.mode==='mp';
  if(G.st==='menu'||G.st==='done'){ // carros seguem rolando após a chegada
-  if(G.st==='done'&&!G.foul){const mp=G.cfg&&G.cfg.mode==='mp';if(p.launched){p.thr=0;step(p,dt);}if(G.xs){for(const x of G.xs)if(x.car.launched){x.car.thr=0;step(x.car,dt);}}else if(o.launched){if(mp){o.x+=o.v*dt;o.wr+=o.v/CFG.rw*dt;}else{o.thr=0;step(o,dt);}}}
+  if(G.st==='done'&&!G.foul){const mp=G.cfg&&G.cfg.mode==='mp';if(p.launched){p.thr=0;step(p,dt);}if(G.xs){for(const x of G.xs)if(x.car.launched){x.car.thr=0;step(x.car,dt);}}else if(o.launched){if(mp){oAdv(o,dt);}else{o.thr=0;step(o,dt);}}}
   return;}
  p.thr=IN.gas?1:0;
  if(G.st==='stage'){
@@ -1086,7 +1086,7 @@ function simStep(dt){
   G.rt+=dt;
   if(!p.launched)hint('TOQUE EM LARGAR!');
   else if(p.fin==null)hint('');
-  if(G.xs){for(const x of G.xs)aiStep(x.ai,x.car,G.rt);}else if(mp){if(o.launched){o.x+=o.v*dt;o.wr+=o.v/CFG.rw*dt;}}else aiStep(G.ai,o,G.rt);
+  if(G.xs){for(const x of G.xs)aiStep(x.ai,x.car,G.rt);}else if(mp){if(o.launched){oAdv(o,dt);}}else aiStep(G.ai,o,G.rt);
   if(!p.launched&&p.rpm>=CFG.limit-1){/* limitador na largada */}
   for(const c of(mp?[p]:G.xs?[p].concat(G.xs.map(x=>x.car)):[p,o])){
    if(c.fin!=null)continue;
@@ -1828,8 +1828,7 @@ MENU.intro=()=>{G.st='menu';if(window.NO3D){MENU.introOld();return;}
  <div id="itap" style="position:absolute;left:0;right:0;bottom:15%;text-align:center;opacity:0;transition:opacity .8s"><button class="pb go" data-act="play" style="display:inline-flex;font-size:clamp(14px,4vw,20px);padding:10px 30px;animation:ipulse 1.1s infinite alternate">TOQUE PARA ENTRAR ❯</button></div>
  <div id="iflash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none"></div>
  <style>@keyframes ipulse{from{transform:scale(1);box-shadow:0 0 0 #59ff8a}to{transform:scale(1.07);box-shadow:0 0 22px #59ff8a}}</style>
- <div class="credit" data-act="devtap" style="pointer-events:auto;padding:8px 6px;z-index:6">CRIADO POR: <b>CLEVIS</b> · ID: <b>${SAVE.pid}</b></div>
- <style>@keyframes fbz{0%,100%{transform:translateX(-50%) rotate(-2deg) scale(1)}50%{transform:translateX(-50%) rotate(2deg) scale(1.06)}}</style><div style="position:fixed;left:50%;top:38px;transform:translateX(-50%);z-index:60;pointer-events:none;text-align:center;font:900 italic 18px Impact,'Arial Black',system-ui;color:#ffd23c;text-shadow:0 3px 0 #000,0 0 14px #ff3b3b;letter-spacing:1px;animation:fbz 1.6s ease-in-out infinite;white-space:nowrap">FÁBIO BURRO, FOI EU QUE FIZ! 😎</div>`);
+ <div class="credit" data-act="devtap" style="pointer-events:auto;padding:8px 6px;z-index:6">CRIADO POR: <b>CLEVIS</b> · ID: <b>${SAVE.pid}</b></div>`);
  GINTRO=true;GI0=performance.now();GBOOM=-1;REV.act=false;REV.thr=false;REV.rpm=1000;
  MENU.tick=t=>{const ti=(t-GI0)/1000,T=$('ititle'),B=$('itap'),F=$('iflash');if(!T)return;
   if(GBOOM<0){if(ti>2.4){T.style.opacity=1;T.style.transform='none';}if(ti>3.2)B.style.opacity=1;}
@@ -2223,19 +2222,20 @@ function mpRecv(m){
  switch(m.t){
   case 'hi':MP.peer={n:m.n,look:m.look};MENU.mplobby();break;
   case 'ping':mpSend({t:'pong',s:m.s});break;
-  case 'pong':MP.rtt=Math.max(10,performance.now()-m.s);break;
+  case 'pong':{const r=Math.max(10,performance.now()-m.s);MP.rtt=MP.rtt0?MP.rtt*.6+r*.4:r;MP.rtt0=1;break;}
   case 'cfg':MP.cfg={L:m.L,map:m.map};if(G.st==='menu'&&MP.lobbyOn)MENU.mplobby();break;
   case 'go':startMp(m.L,m.map);break;
   case 'stg':MP.oSt=true;break;
   case 'tree':if(G.st==='stage'){G.st='tree';G.tt=0;}break;
-  case 's':{const o=G.o;if(G.cfg&&G.cfg.mode==='mp'&&o&&G.st!=='menu'){const e=Math.abs(m.x-o.x);o.x=e>4?m.x:o.x+(m.x-o.x)*.6;o.v=m.v;o.pitch=m.pt;o.launched=!!m.l;
+  case 's':{const o=G.o;if(G.cfg&&G.cfg.mode==='mp'&&o&&G.st!=='menu'){const tg=m.x+m.v*(MP.rtt/2000);const e=Math.abs(tg-o.x);if(e>25||!o.launched||o.tgt==null)o.x=tg;o.tgt=tg;o.v=o.v+(m.v-o.v)*.7;o.pitch=m.pt;o.launched=!!m.l;
    o.nos=m.n?.2:0;o.cut=m.c?.1:0;o.lim=m.li?.1:0;o.spin=m.sp?.2:0;}break;}
   case 'fin':if(G.o){G.o.fin=m.f;G.o.tl=m.tl;G.o.trap=m.tr;}break;
   case 'foul':G.oFoul=true;if(G.st==='tree'||G.st==='race'||G.st==='stage'){G.st='done';popup({txt:'O AMIGO QUEIMOU A LARGADA!',col:'#59ff8a'});setTimeout(()=>showResult(),1300);}break;
   case 'rem':MP.remOpp=true;mpTryRem();break;
   case 'bye':mpLost();break;
  }}
-setInterval(()=>{if(MP.open&&G.st==='menu'&&MP.lobbyOn)mpPing();},2500);
+setInterval(()=>{if(MP.open&&((G.st==='menu'&&MP.lobbyOn)||(G.cfg&&G.cfg.mode==='mp')))mpPing();},2500);
+function oAdv(o,dt){o.x+=o.v*dt;o.wr+=o.v/CFG.rw*dt;if(o.tgt!=null){o.tgt+=o.v*dt;o.x+=(o.tgt-o.x)*Math.min(1,dt*10);}}
 setInterval(()=>{if(!MP.open||!G.cfg||G.cfg.mode!=='mp'||G.st==='menu')return;const p=G.p;
  mpSend({t:'s',x:+p.x.toFixed(2),v:+p.v.toFixed(2),pt:+p.pitch.toFixed(3),l:p.launched?1:0,n:p.nos>0?1:0,c:p.cut>0?1:0,li:p.lim>0?1:0,sp:p.spin>0?1:0});},66);
 function startMp(L,mi){MP.oSt=false;MP.remMe=MP.remOpp=false;MP.lobbyOn=false;const pr=MP.peer||{n:'AMIGO',look:{col:'#2a7bff',acc:'#bcd8ff',shape:1,rim:'#b8bccc'}};
@@ -3303,7 +3303,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v44';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v45';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
