@@ -1369,6 +1369,7 @@ function drawScene3D(fdt){
  // câmera
  const side=CAMMODE==='side';let eye,at,fov;
  if(side){const mid=px+frP*.5+1.6+spd*2.5;eye=[mid-4,2.7,G.xs?Math.max(10.8,sc.HW-.5):10.8];at=[mid+.5,.8,G.xs?ZP-3:-.5];fov=(56+spd*8)*Math.PI/180;const sh=(p.nos>0?.03:0)*spd;eye[1]+=(Math.random()-.5)*sh;}
+ else if(CAMMODE==='first'){const shk=(p.nos>0?.04:0)*spd+(M.ter?.012*spd:0);eye=[p.x-frP*.55+(Math.random()-.5)*shk,1.12+(Math.random()-.5)*shk,ZP+(G.xs?0:0)+(Math.random()-.5)*shk];at=[eye[0]+18,1.0,ZP];fov=(66+spd*16+(p.nos>0?6:0))*Math.PI/180;}
  else{const back=6.8+spd*3+(p.nos>0?1.4:0),ch=2.1+spd*.2;const shk=(p.nos>0?.05:0)*spd+(p.spin>0?.02:0)+(M.ter?.016*spd:0);
   const zc=G.xs?ZP-1:.9;eye=[px-back+(Math.random()-.5)*shk,ch+(Math.random()-.5)*shk,zc+(Math.random()-.5)*shk];at=[eye[0]+16,1.1,zc-.4];fov=(50+spd*16+(p.nos>0?5:0))*Math.PI/180;}
  if(G.st==='replay'&&typeof rpCam==='function'){const rc=rpCam(px,frP,ZP,spd);eye=rc.eye;at=rc.at;fov=rc.fov;}
@@ -1389,9 +1390,9 @@ function drawScene3D(fdt){
  // brilho dos postes
  {const lc=col3(M.lamp);for(const x of sc.poles){if(Math.abs(x-cx)>260||x<cx-12)continue;for(const sd of[1,-1])billboard(g,eye,fv,[x,9.8,sd*(sc.HW-.9)],T.night?9:4,[lc[0],lc[1],lc[2],T.night?.8:.35],g.UQ,1);}}
  // sombras suaves
- for(const[car,fr,Z]of ents.map(e=>[e.car,e.fr,e.Z]).concat([[p,frP,ZP]])){g.draw(g.UQF,new Float32Array([fr+1.6,0,0,0,0,1,0,0,0,0,2.9,0,car.x-fr+(fr-1)/2,.03,Z,1]),[0,0,0,.55]);}
+ for(const[car,fr,Z]of ents.map(e=>[e.car,e.fr,e.Z]).concat(CAMMODE==='first'?[]:[[p,frP,ZP]])){g.draw(g.UQF,new Float32Array([fr+1.6,0,0,0,0,1,0,0,0,0,2.9,0,car.x-fr+(fr-1)/2,.03,Z,1]),[0,0,0,.55]);}
  // carros
- for(const[car,fr,Z,lk,l]of ents.map(e=>[e.car,e.fr,e.Z,e.lk,e.look]).concat([[p,frP,ZP,lp,G.playerLook]])){const wob=M.ter&&car.v>6?(M.ter==='mud'?.09:.035)*Math.sin(car.x*.33+Z*3):0;drawCar3(g,lk,car.x-fr,Z+wob,car.pitch+(M.ter&&car.v>6?(M.ter==='mud'?.012:.006)*Math.sin(car.x*.9+Z):0),car.wr,0);}
+ for(const[car,fr,Z,lk,l]of ents.map(e=>[e.car,e.fr,e.Z,e.lk,e.look]).concat(CAMMODE==='first'?[]:[[p,frP,ZP,lp,G.playerLook]])){const wob=M.ter&&car.v>6?(M.ter==='mud'?.09:.035)*Math.sin(car.x*.33+Z*3):0;drawCar3(g,lk,car.x-fr,Z+wob,car.pitch+(M.ter&&car.v>6?(M.ter==='mud'?.012:.006)*Math.sin(car.x*.9+Z):0),car.wr,0);}
  // partículas
  for(const q of P3){q.age+=fdt;q.x+=q.vx*fdt;q.y+=q.vy*fdt;q.z+=q.vz*fdt;if(q.k==='m'){q.vy-=11*fdt;if(q.y<.03){q.y=.03;q.vy=0;q.vx*=.5;q.vz*=.5;}}}P3=P3.filter(q=>q.age<q.life);
  const emit=(car,fr,Z,fl)=>{const rx=car.x-fr-.2;
@@ -1424,14 +1425,15 @@ function drawHUD3(proj,frP,frO,ZP,ZO){const p=G.p,o=G.o,h=hctx;h.font='900 11px 
  if(rp&&rp[0]>30&&rp[0]<CW-30&&rp[1]>0){h.fillStyle=G.rivalLook.col;h.strokeText(lab,rp[0],rp[1]);h.fillText(lab,rp[0],rp[1]);}
  else if(o.x>p.x){h.fillStyle=G.rivalLook.col;const t=lab+' ▶ '+Math.round(o.x-p.x)+'m';h.strokeText(t,CW-70,CH*.35);h.fillText(t,CW-70,CH*.35);}
  else{h.fillStyle=G.rivalLook.col;const t='◀ '+lab;h.strokeText(t,60,CH*.35);h.fillText(t,60,CH*.35);}}
- if(pp){h.fillStyle='#fff';h.strokeText('VOCÊ',pp[0],pp[1]-6);h.fillText('VOCÊ',pp[0],pp[1]-6);}
+ if(pp&&CAMMODE!=='first'){h.fillStyle='#fff';h.strokeText('VOCÊ',pp[0],pp[1]-6);h.fillText('VOCÊ',pp[0],pp[1]-6);}
  if(G.msg){const age=(performance.now()-G.msg.t)/1000;if(age>1.5)G.msg=null;else{msgEl.style.opacity=Math.min(1,(1.5-age)*2.5);msgEl.style.color=G.msg.col;msgEl.textContent=G.msg.txt;
   msgEl.style.transform='scale('+(1+Math.max(0,.25-age)*1.6)+')';}}
  if(!G.msg)msgEl.style.opacity=0;}
 
-function camBtn(){const b=document.createElement('button');b.id='camb';b.textContent=CAMMODE==='side'?'📷 LADO':'📷 TRÁS';
+const camTxt=()=>CAMMODE==='side'?'📷 LADO':CAMMODE==='first'?'📷 PILOTO':'📷 TRÁS';
+function camBtn(){const b=document.createElement('button');b.id='camb';b.textContent=camTxt();
  b.style.cssText='position:absolute;right:10px;top:50px;z-index:6;font:900 11px system-ui;color:#fff;background:#000a;border:2px solid #7fe9ff;border-radius:8px;padding:6px 9px';
- b.addEventListener('pointerdown',e=>{e.stopPropagation();});b.addEventListener('click',e=>{e.stopPropagation();CAMMODE=CAMMODE==='side'?'back':'side';b.textContent=CAMMODE==='side'?'📷 LADO':'📷 TRÁS';try{localStorage.setItem('car3cam',CAMMODE);}catch(_){}});wrap.appendChild(b);}
+ b.addEventListener('pointerdown',e=>{e.stopPropagation();});b.addEventListener('click',e=>{e.stopPropagation();CAMMODE=CAMMODE==='back'?'side':CAMMODE==='side'?'first':'back';b.textContent=camTxt();try{localStorage.setItem('car3cam',CAMMODE);}catch(_){}});wrap.appendChild(b);}
 /* ===== TERRENO: FAZENDA / ESTRADA DE CHÃO / LAMA ===== */
 function terRnd(seed){let s=seed||7;return()=>{s=(s*16807)%2147483647;return s/2147483647;};}
 function terTex(M){const mud=M.ter==='mud',r=terRnd(31);return cvTex(256,256,(x,w,h)=>{x.fillStyle=M.road[0];x.fillRect(0,0,w,h);
@@ -2885,14 +2887,16 @@ function ltF1(g,col,o){o=o||{};const gid=g._id||(g._id=(window.CHID=(window.CHID
  P.paint=P.body;P.accm=P.metal;CHCP[key]=P;return P;}
 /* ===== LEILÃO DE HIPERCARROS (2x por semana): salão de luxo à noite ===== */
 const AUCARS=[
- {id:'au_jager',name:'Kronos Jäger X',col:'#d4101a',start:140000,tag:'Hipercarro • V8 biturbo 1.600 cv'},
+ {id:'au_jager',name:'Kronos Jäger X',col:'#d4101a',start:140000,tag:'Hipercarro • V8 biturbo • 550+ km/h'},
  {id:'au_ravn',name:'Phantom Ravn',col:'#14141c',start:150000,tag:'Hipercarro • edição noturna'},
  {id:'au_aurora',name:'Aurora Zero',col:'#e6edf8',start:160000,tag:'Hipercarro • carbono pérola'},
  {id:'au_solar',name:'Solaris GT-R',col:'#ff7a12',start:170000,tag:'Hipercarro • laranja solar'},
  {id:'au_eclipse',name:'Eclipse Veyra V',col:'#6a2cff',start:180000,tag:'Hipercarro • violeta eclipse'},
  {id:'au_titan',name:'Titan Verde V12',col:'#10a352',start:190000,tag:'Hipercarro • V12 aspirado'}];
-AUCARS.forEach(a=>{if(!carById(a.id))CARS.push({id:a.id,cat:'LEILÃO',col:a.col,gm:.8,name:a.name,price:900000,tier:6,tf:3.3,mass:1250,mu:1.5,cda:.5,shape:5,snd:'v10',desc:'Hipercarro exclusivo arrematado em leilão.',auc:1});});
-const AU_DAYS=[3,6],AUBOTS=['Sr. Tanaka','Sra. Duval','Lord Ashby','Don Rodrigo','Mr. Chen','Frau Keller','Sheik Rahim','Mme. Laurent'];
+const AUST={au_jager:[.54,.29,820],au_ravn:[.53,.285,815],au_aurora:[.52,.28,810],au_solar:[.51,.275,805],au_eclipse:[.50,.27,800],au_titan:[.48,.26,795]};
+AUCARS.forEach(a=>{if(!carById(a.id)){const q=AUST[a.id]||[.52,.28,810];CARS.push({id:a.id,cat:'LEILÃO',col:a.col,gm:q[0],name:a.name,price:900000,tier:6,tf:5,mass:q[2],mu:1.6,cda:q[1],shape:5,snd:'v10',desc:'Hipercarro exclusivo de leilão. Passa de 550 km/h.',auc:1});}});
+const AU_DAYS=[3,6],AUBOTS=['Rafael Monteiro','Isabela Duarte','Gabriel Andrade','Helena Castro','Lucas Ferraz','Mariana Albuquerque','Mateus Cavalcanti','Beatriz Nogueira'];
+const auMe=()=>((SAVE.nick||'').trim().slice(0,14))||'Você';
 const auSec=n=>{const d=Math.floor(n/1000),h=Math.floor(d/3600),m=Math.floor(d%3600/60),s=d%60,dd=Math.floor(h/24);return(dd?dd+'d ':'')+String(h%24).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');};
 function auEv(d){const dow=d.getDay(),day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);return{id:d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(),idx:(Math.floor(day/7)*2+(dow===6?1:0))%AUCARS.length,start:new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()};}
 function auSched(){const n=new Date();let ev=null,open=false;for(let k=0;k<8;k++){const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+k);if(AU_DAYS.includes(d.getDay())){ev=auEv(d);open=k===0;break;}}
@@ -3015,7 +3019,7 @@ function auSay(txt,speak){AU.say=txt;AU.sayT=4;const e=$('ausub');if(e){e.textCo
 const auFmt=n=>n.toLocaleString('pt-BR');
 function auBid(who,price){const A=AU;A.price=price;A.leader=who;A.quiet=0;A.phase='bid';A.hot=3;if(who!=='you'){const sc=AUS.sec[(Math.random()*AUS.sec.length)|0];sc.pose=2;sc.until=performance.now()/1000+1.4;}
  auHud();}
-function auHud(){const A=AU;if(!$('auprice'))return;$('auprice').textContent=auFmt(A.price);$('auinc').textContent='+'+auFmt(A.incr);$('auldr').textContent=A.leader?(A.leader==='you'?'VOCÊ':A.leader):'—';$('auldr').style.color=A.leader==='you'?'#59ff8a':'#ffd23c';
+function auHud(){const A=AU;if(!$('auprice'))return;$('auprice').textContent=auFmt(A.price);$('auinc').textContent='+'+auFmt(A.incr);$('auldr').textContent=A.leader?(A.leader==='you'?auMe():A.leader):'—';$('auldr').style.color=A.leader==='you'?'#59ff8a':'#ffd23c';
  const need=A.price+A.incr,can=A.phase!=='sold'&&A.leader!=='you'&&(DEV||SAVE.money>=need),can3=A.phase!=='sold'&&A.leader!=='you'&&(DEV||SAVE.money>=A.price+A.incr*3);
  const b1=$('aub1'),b3=$('aub3');b1.disabled=!can;b3.disabled=!can3;b1.style.opacity=can?1:.45;b3.style.opacity=can3?1:.45;b1.innerHTML='🪧 LANCE<br><small>'+auFmt(need)+'</small>';b3.innerHTML='🪧🪧 LANCE ALTO<br><small>'+auFmt(A.price+A.incr*3)+'</small>';$('aumoney').innerHTML=ic('coin',16)+' '+auFmt(SAVE.money);}
 function auStep(dt){const A=AU;A.t+=dt;if(A.raise>0)A.raise-=dt;if(A.clap>0)A.clap-=dt;if(A.gavel>0)A.gavel-=dt;if(A.pt>0)A.pt-=dt;if(A.hot>0)A.hot-=dt;if(A.sayT>0){A.sayT-=dt;if(A.sayT<=0&&$('ausub'))$('ausub').style.opacity=0;}
@@ -3027,7 +3031,7 @@ function auStep(dt){const A=AU;A.t+=dt;if(A.raise>0)A.raise-=dt;if(A.clap>0)A.cl
  const lim=A.phase==='bid'?(A.leader?4.2:7):2.6;
  if(A.quiet>lim){A.quiet=0;if(A.phase==='bid'){if(!A.leader){A.quiet=3;auSay('Algum lance para abrir?',false);}else{A.phase='g1';auSay('Dou-lhe uma!');A.pt=1;}}else if(A.phase==='g1'){A.phase='g2';auSay('Dou-lhe duas!');A.pt=1;}else if(A.phase==='g2'){auSold();}}}
 function auSold(){const A=AU;A.phase='sold';A.soldT=A.t;A.gavel=.7;try{bang(.9,0);}catch(e){}A.clap=4;
- if(A.leader==='you'){auSay('Vendido! Para o paleta número 007, por '+auFmt(A.price)+' moedas!');}else if(A.leader)auSay('Vendido para '+A.leader+' por '+auFmt(A.price)+' moedas!');else auSay('Sem lances. Lote retirado.');auHud();}
+ if(A.leader==='you'){auSay('Vendido! Para '+auMe()+', por '+auFmt(A.price)+' moedas!');}else if(A.leader)auSay('Vendido para '+A.leader+' por '+auFmt(A.price)+' moedas!');else auSay('Sem lances. Lote retirado.');auHud();}
 function auEnd(){const A=AU,won=A.leader==='you',dev=A.dev;let html;
  if(won){if(!DEV)SAVE.money-=A.price;SAVE.cars[A.car.id]=ensureOwn({up:{},color:A.car.col});SAVE.sel=A.car.id;stat('cars');stat('aucwin');}
  if(!dev)SAVE.auc.done[A.ev.id]={won,price:A.price,car:A.car.id};persist();
@@ -3061,11 +3065,12 @@ ACT.austart=()=>{if(window.NO3D){alert('O leilão precisa do 3D.');return;}const
   <div style="font-size:11px">INCREMENTO <b id="auinc" style="color:#59ff8a"></b> • LÍDER <b id="auldr">—</b></div></div>
  <div id="ausub" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:8;background:#000a;border-radius:8px;padding:5px 12px;color:#fff;font:700 14px system-ui;max-width:70%;text-align:center;opacity:0;transition:opacity .3s"></div>
  <div id="aumoney" style="position:absolute;left:10px;top:8px;z-index:8;background:#0009;border:2px solid #fff4;border-radius:8px;padding:4px 10px;color:#fff;font:900 14px system-ui"></div>
+ <input id="aunick" maxlength="14" placeholder="Digite seu nome" value="${(SAVE.nick||'').replace(/"/g,'')}" style="position:absolute;left:10px;top:48px;z-index:9;width:140px;background:#000b;border:2px solid #e8c060;border-radius:8px;color:#fff;font:700 13px system-ui;padding:5px 8px">
  <button class="pb sm" data-act="auquit" style="position:absolute;right:8px;top:8px;z-index:9;padding:6px 10px">✕</button><button class="pb sm" data-act="aucam" style="position:absolute;right:8px;top:52px;z-index:9;padding:6px 10px">🎥</button>
  <button id="aub3" data-act="aubid" data-m="3" style="${sb}right:16px;bottom:96px;background:#4a1a6add;width:150px"></button>
  <button id="aub1" data-act="aubid" data-m="1" style="${sb}right:16px;bottom:16px;background:#1a6a3add;border-color:#59ff8a;width:150px;font-size:17px;padding:14px 12px"></button>`);
- const old=$('scn');old.parentNode.insertBefore(AUC,old);old.style.display='none';auHud();MENU.tick=auFrame;G.st='menu';};
-ACT.aubid=d=>{const A=AU;if(!A||A.phase==='sold'||A.phase==='intro'||A.leader==='you')return;const np=A.price+A.incr*(+d.m||1);if(!DEV&&SAVE.money<np)return;auBid('you',np);A.raise=2.2;auSay('Lance do paleta 007: '+auFmt(np)+'!');A.pt=1.2;};
+ const old=$('scn');old.parentNode.insertBefore(AUC,old);old.style.display='none';auHud();{const ni=$('aunick');if(ni){ni.addEventListener('pointerdown',e=>e.stopPropagation());ni.addEventListener('input',()=>{SAVE.nick=ni.value.trim().slice(0,14);persist();auHud();});}}MENU.tick=auFrame;G.st='menu';};
+ACT.aubid=d=>{const A=AU;if(!A||A.phase==='sold'||A.phase==='intro'||A.leader==='you')return;const np=A.price+A.incr*(+d.m||1);if(!DEV&&SAVE.money<np)return;auBid('you',np);A.raise=2.2;auSay('Lance de '+auMe()+': '+auFmt(np)+'!');A.pt=1.2;};
 ACT.aucam=()=>{if(AU){AU.auto=false;AU.cam=(AU.cam+1)%3;AU.skip=1;}};
 ACT.auquit=()=>{try{speechSynthesis.cancel();}catch(e){}AU=null;MENU.auction();};
 /* ===== BACKUP DO PROGRESSO (código de texto) ===== */
@@ -3234,7 +3239,7 @@ MENU.wc=()=>{G.st='menu';if(SAVE.wc&&SAVE.wc.v!==2){SAVE.wc=null;persist();}cons
 ACT.wc=()=>MENU.wc();ACT.wcstart=d=>{wcNew(d.c);MENU.wc();};ACT.wcreset=()=>{SAVE.wc=null;persist();MENU.wc();};
 ACT.wcgo=()=>{const W=SAVE.wc,s=W.stage,g=wcMyGroup(),P=WPLAN[s],L=P.L,map=wcMap(P.maps[W.race]);WCX.on=true;WCX.def=wcDef(W.car);WCX.own=SAVE.cars[W.car]||null;
  const n=g.length,LS=2.6,lanes=[];for(let i=0;i<n;i++)lanes.push((i-(n-1)/2)*LS);const pi=Math.floor(n/2),zp=lanes[pi],free=shuf(lanes.filter((_,i)=>i!==pi)),field=[];
- g.filter(i=>i!==0).forEach((id,i)=>{const d=wcGet(id),c=wcDef(d.car),P0=carP(c,{}),RP=Object.assign({},P0,{tf:P0.tf*(1.02+.06*d.str),cda:P0.cda*(1-.03*d.str)}),et=perfectET(RP,L).et;
+ g.filter(i=>i!==0).forEach((id,i)=>{const d=wcGet(id),c=wcDef(d.car),P0=carP(c,{}),RP=Object.assign({},P0,{tf:P0.tf*(1.02+.06*d.str),gm:P0.gm*(.93-.1*d.str),cda:P0.cda*(.92-.15*d.str),mass:P0.mass*(.97-.08*d.str)}),et=perfectET(RP,L).et;
   field.push({et,P:RP,skill:.95+.05*d.str,name:d.name,z:free[i],look:{col:c.col,acc:lighten(c.col,.6),shape:c.shape,rim:'#b8bccc',vis:{loft:1}}});});
  const me=perfectET(carP(WCX.def,wcUp(W.car)),L).et;
  startRace({mode:'wc',grid:1,cars:n,field,zp,n:-1,L,name:WSTG[s],color:'#ffd23c',et:me,skill:.6,map,shape:0,reward:0,mission:null});};
@@ -3317,7 +3322,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v50';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v52';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
@@ -3335,7 +3340,7 @@ ACT.online=()=>MENU.online();
      GET  {api}/status?order=ID                 -> {status:'paid'|'pending'|'expired'}
    As moedas vêm do pacote (COINPACKS), nunca da resposta do servidor.
    No modo criador (DEV) a loja aparece e simula um pagamento aprovado, só pra testar. */
-const PAYCFG={on:false,api:''};
+const PAYCFG={on:false,test:true,api:'https://hidden-wood-62b3.clevisvinicius14.workers.dev'};
 const COINPACKS=[
  {id:'c1',brl:10,coins:100000,tag:''},
  {id:'c2',brl:20,coins:300000,tag:'POPULAR'},
@@ -3354,7 +3359,7 @@ const GEMPACKS=[
  {id:'g6',brl:150,gems:2600,tag:''}
 ];
 const brl=v=>'R$ '+v.toFixed(2).replace('.',',');
-const PAY={
+const PAY={ live:()=>PAYCFG.on||(PAYCFG.test&&DEV),
  poll:null,
  visible:()=>true,
  stop(){if(PAY.poll){clearInterval(PAY.poll);PAY.poll=null;}},
@@ -3368,7 +3373,7 @@ const PAY={
  },
  async buy(id){
   const pk=COINPACKS.concat(GEMPACKS).find(p=>p.id===id);if(!pk)return;
-  if(!PAYCFG.on){
+  if(!PAY.live()){
    if(!DEV){popup2('<h3>EM BREVE</h3><div style="margin:8px 0">Os pagamentos ainda não estão ativados.</div><button class="pb sm" data-act="closepop">FECHAR</button>');return;}
    const order='TESTE-'+Date.now();PAY.screen(order,'00020126-CODIGO-PIX-DE-TESTE-'+pk.id,null,pk);
    PAY.poll=setInterval(()=>{if(!$('payst')){PAY.stop();return;}PAY.done(order,pk);},3000);return;
@@ -3409,7 +3414,7 @@ MENU.coins=()=>{
  show(`${mtop('Comprar','shop')}<div class="mbody">
   <div style="font:900 16px Impact;color:#aef4ff;margin:2px 0 6px">MOEDAS</div><div style="${grid}">${COINPACKS.map(p=>card(p,'coin',fmn(p.coins))).join('')}</div>
   <div style="font:900 16px Impact;color:#ff9be8;margin:14px 0 6px">DIAMANTES</div><div style="${grid}">${GEMPACKS.map(p=>card(p,'gem',p.gems)).join('')}</div>
-  <small style="display:block;text-align:center;color:#9a9cc8;margin-top:8px">Pagamento por Pix. Chega sozinho.${PAYCFG.on?'':DEV?' (modo teste: nada é cobrado)':' Pagamentos em breve.'}</small></div>`);
+  <small style="display:block;text-align:center;color:#9a9cc8;margin-top:8px">Pagamento por Pix. Chega sozinho.${PAYCFG.on?'':DEV?' (modo criador: Pix de teste)':' Pagamentos em breve.'}</small></div>`);
 };
 ACT.coins=()=>MENU.coins();
 ACT.pbuy=d=>PAY.buy(d.p);
