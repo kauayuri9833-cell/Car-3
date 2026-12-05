@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kauayuri9833-cell.github.io/Car-3/sitemap.xml
