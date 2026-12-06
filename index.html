@@ -2239,11 +2239,11 @@ function mpWire(dc){MP.dc=dc;
  dc.onopen=()=>{MP.open=true;if(typeof olDone==='function')olDone();mpHello();mpPing();MENU.mplobby();};
  dc.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(_){return;}mpRecv(m);};
  dc.onclose=()=>mpLost();}
-function mpHello(){const c=myCar();mpSend({t:'hi',n:(SAVE.nick||'JOGADOR').slice(0,12),look:lookFor(c.def,c.own)});}
+function mpHello(){const c=myCar();mpSend({t:'hi',n:(SAVE.nick||'JOGADOR').slice(0,12),id:SAVE.pid,look:lookFor(c.def,c.own)});}
 function mpPing(){mpSend({t:'ping',s:performance.now()});}
 function mpRecv(m){
  switch(m.t){
-  case 'hi':MP.peer={n:m.n,look:m.look};MENU.mplobby();break;
+  case 'hi':MP.peer={n:m.n,look:m.look,id:m.id};MENU.mplobby();break;
   case 'ping':mpSend({t:'pong',s:m.s});break;
   case 'pong':{const r=Math.max(10,performance.now()-m.s);MP.rtt=MP.rtt0?MP.rtt*.6+r*.4:r;MP.rtt0=1;break;}
   case 'cfg':MP.cfg={L:m.L,map:m.map};if(G.st==='menu'&&MP.lobbyOn)MENU.mplobby();break;
@@ -2279,7 +2279,7 @@ MENU.mp=()=>{MP.lobbyOn=false;
 
  show(`${mtop('Multijogador','home')}<div class="mbody"><div class="hm" style="max-width:560px;margin:0 auto"><p style="font-size:13px;color:#cfd3ff;margin:0">Cada um no seu celular. Os dois precisam do jogo aberto. Um cria a sala, o outro entra com o código.</p>
  <input id="mpNick" class="ti" maxlength="12" placeholder="Seu nome" value="${SAVE.nick||''}">
- <div class="hb" style="grid-template-columns:1fr 1fr"><button class="pb go" data-act="olhome" style="justify-content:center;grid-column:1/3">🌐 SALA ONLINE (jogadores reais)</button><button class="pb go" data-act="mpcreate" style="justify-content:center">CRIAR SALA (CÓDIGO)</button><button class="pb cy" data-act="mpjoin" style="justify-content:center">ENTRAR NA SALA</button></div></div></div>`);};
+ <div class="hb" style="grid-template-columns:1fr 1fr"><button class="pb cy" data-act="friends" style="justify-content:center;grid-column:1/3">👥 AMIGOS (adicionar e chamar)</button><button class="pb go" data-act="olhome" style="justify-content:center;grid-column:1/3">🌐 SALA ONLINE (jogadores reais)</button><button class="pb go" data-act="mpcreate" style="justify-content:center">CRIAR SALA (CÓDIGO)</button><button class="pb cy" data-act="mpjoin" style="justify-content:center">ENTRAR NA SALA</button></div></div></div>`);};
 ACT.mp=()=>MENU.mp();
 const codeBox=(id,val)=>`<textarea id="${id}" class="ta" readonly rows="3">${val}</textarea><div class="hb" style="grid-template-columns:1fr 1fr"><button class="pb sm" data-act="mpcopy" data-id="${id}" style="justify-content:center">COPIAR</button><button class="pb sm" data-act="mpshare" data-id="${id}" style="justify-content:center">ENVIAR</button></div>`;
 ACT.mpcreate=async()=>{mpNick();show(`${mtop('Criar sala','mp')}<div class="mbody"><div class="hm" style="max-width:600px;margin:0 auto"><p id="mpst">Gerando código…</p></div></div>`);
@@ -2320,7 +2320,7 @@ function sigSub(topic,cb){const es=new EventSource(SIGB()+'/'+topic+'/sse');es.o
 const OL={code:null,es:null,timer:null,poll:null,quick:false,got:false};
 const genCode=()=>String(1000+((Math.random()*9000)|0));
 function olStop(){clearInterval(OL.timer);clearInterval(OL.poll);OL.timer=OL.poll=null;try{if(OL.es)OL.es.close();}catch(e){}OL.es=null;}
-function olDone(){if(OL.code&&OL.host){sigPost(LOBBYT,{t:'closed',code:OL.code}).catch(()=>{});}olStop();OL.code=null;OL.host=false;}
+function olDone(){if(OL.code&&OL.host&&!OL.priv){sigPost(LOBBYT,{t:'closed',code:OL.code}).catch(()=>{});}olStop();OL.code=null;OL.host=false;}
 const olErr=m=>{const s=menuEl.querySelector('#olst');if(s)s.innerHTML=m;};
 const nowS=()=>Date.now()/1000;
 async function olRooms(){const ms=await sigPoll(LOBBYT,'70s'),by={};
@@ -2341,14 +2341,14 @@ async function olList(){const box=menuEl.querySelector('#olrooms');if(!box)retur
  }catch(e){box.innerHTML='<span style="color:#ff8a8a">Sem conexão com o servidor de salas. Veja sua internet ou use o código (WhatsApp).</span>';}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 ACT.olhome=()=>MENU.olhome();ACT.olrefresh=()=>{const b=menuEl.querySelector('#olrooms');if(b)b.textContent='Procurando salas…';olList();};
-async function olHost(quick){mpNick();OL.quick=!!quick;olStop();OL.got=false;
+async function olHost(quick,inv){mpNick();OL.quick=!!quick;OL.priv=!!inv;olStop();OL.got=false;
  let code=genCode();try{for(let i=0;i<6&&(await sigPoll(roomT(code),'15m')).some(x=>x.t==='offer');i++)code=genCode();}catch(e){}OL.code=code;OL.host=true;
- show(`${olHeader('Sala online')}<div class="mbody"><div class="hm" style="max-width:560px;margin:0 auto;text-align:center"><div style="font:900 italic 44px Impact;color:#ffd23c;letter-spacing:6px">${code}</div><p style="font-size:13px;color:#aef4ff;margin:0">Diga este número para o seu amigo. Ele digita em "Número da sala" e toca ENTRAR. Não saia do jogo.</p><p id="olst" style="font-size:13px;color:#cfd3ff">Criando sala…</p><button class="pb sm" data-act="olcancel" style="justify-content:center">CANCELAR</button></div></div>`);
- try{const offer=await mpHostCreate();await sigPost(roomT(code),{t:'offer',o:offer});
+ show(`${olHeader('Sala online')}<div class="mbody"><div class="hm" style="max-width:560px;margin:0 auto;text-align:center"><div style="font:900 italic 44px Impact;color:#ffd23c;letter-spacing:6px">${code}</div><p style="font-size:13px;color:#aef4ff;margin:0">${inv?'Chamando <b>'+inv.n+'</b>… o convite aparece na tela dele. Se não aparecer, diga este número pra ele digitar em "Número da sala". Não saia do jogo.':'Diga este número para o seu amigo. Ele digita em "Número da sala" e toca ENTRAR. Não saia do jogo.'}</p><p id="olst" style="font-size:13px;color:#cfd3ff">Criando sala…</p><button class="pb sm" data-act="olcancel" style="justify-content:center">CANCELAR</button></div></div>`);
+ try{const offer=await mpHostCreate();await sigPost(roomT(code),{t:'offer',o:offer});if(inv)frInvite(inv,code);
   OL.es=sigSub(roomT(code),m=>{if(m.t==='answer'&&!OL.got){OL.got=true;olErr('Jogador encontrado! Conectando…');setTimeout(()=>{if(!MP.open&&OL.got)olErr('Não conseguiu conectar (a internet de um dos dois pode estar bloqueando). Tente outra sala.'+mpDbgTxt());},25000);mpAccept(m.a).catch(()=>olErr('Falha ao conectar. Tente de novo.'));}});
   const c=myCar(),ann=()=>sigPost(LOBBYT,{t:'open',code,n:(SAVE.nick||'JOGADOR'),c:c.def.name}).catch(()=>{});
-  ann();OL.timer=setInterval(ann,12000);olErr('Esperando um jogador entrar… (a sala aparece na lista dos outros)');
-  if(quick){OL.poll=setInterval(async()=>{if(OL.got||!OL.code)return;try{const rs=(await olRooms()).filter(m=>m.code!==OL.code&&m.code<OL.code);if(rs.length){const t=rs[0].code;olDone();olJoin(t);}}catch(e){}},6000);}
+  if(inv){olErr('Esperando '+inv.n+' aceitar o convite…');}else{ann();OL.timer=setInterval(ann,12000);olErr('Esperando um jogador entrar… (a sala aparece na lista dos outros)');}
+  if(quick&&!inv){OL.poll=setInterval(async()=>{if(OL.got||!OL.code)return;try{const rs=(await olRooms()).filter(m=>m.code!==OL.code&&m.code<OL.code);if(rs.length){const t=rs[0].code;olDone();olJoin(t);}}catch(e){}},6000);}
  }catch(e){olErr('Erro ao criar a sala. Veja sua internet ou use o código (WhatsApp).');}}
 async function olJoin(code){mpNick();olStop();OL.host=false;OL.code=null;
  show(`${olHeader('Sala online')}<div class="mbody"><div class="hm" style="max-width:560px;margin:0 auto;text-align:center"><div style="font:900 italic 22px Impact;color:#ffd23c">SALA ${code}</div><p id="olst" style="font-size:13px;color:#cfd3ff">Entrando…</p><button class="pb sm" data-act="olcancel" style="justify-content:center">CANCELAR</button></div></div>`);
@@ -2388,6 +2388,76 @@ function micBtn(){if(document.getElementById('micb')||!MP.open)return;const b=do
  b.style.cssText='position:absolute;right:10px;top:88px;z-index:6;font:900 11px system-ui;color:#fff;background:#000a;border:2px solid #ff6a6a;border-radius:8px;padding:6px 9px';
  b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();micToggle();});wrap.appendChild(b);micUI();}
 const _lobby=MENU.mplobby;MENU.mplobby=()=>{_lobby();micBtn();const mb=menuEl.querySelector('.mbody');if(mb&&mb.firstElementChild&&!menuEl.querySelector('#micl')){const b=document.createElement('button');b.id='micl';b.setAttribute('data-act','mic');b.style.cssText='display:block;margin:6px auto;justify-content:center';mb.firstElementChild.after(b);}micUI();};
+/* ===== AMIGOS: pedido com aceitar, chamar pra sala privada, adicionar de dentro da sala ===== */
+const FRX={seen:{},inv:null,es:null,pres:{},del:null,scr:false};
+const frInbox=id=>'car3-u-'+id;
+function frS(){if(!SAVE.fr)SAVE.fr={list:[],req:[],out:[],last:0};const f=SAVE.fr;f.list=f.list||[];f.req=f.req||[];f.out=f.out||[];f.last=f.last||0;return f;}
+const frIs=id=>frS().list.some(x=>x.id===id);
+const frName=()=>((SAVE.nick||'').trim().slice(0,12))||'JOGADOR';
+const frOk=id=>/^[A-HJ-NP-Z2-9]{6}$/.test(id);
+const frClean=t=>String(t||'JOGADOR').replace(/[<>&"]/g,'').slice(0,12)||'JOGADOR';
+function frToast(html){const d=document.createElement('div');d.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#14162a;border:2px solid #59ff8a;color:#fff;font:700 14px sans-serif;padding:10px 16px;border-radius:10px;max-width:86vw;text-align:center;box-shadow:0 4px 18px #000a';d.innerHTML=html;document.body.appendChild(d);setTimeout(()=>d.remove(),4500);}
+function frSend(id,obj){return sigPost(frInbox(id),obj).catch(()=>{});}
+function frAddFriend(id,n){const f=frS();if(!frIs(id)){f.list.push({id,n:frClean(n)});}f.req=f.req.filter(x=>x.id!==id);f.out=f.out.filter(x=>x!==id);persist();}
+function frAccept(id){const f=frS(),r=f.req.find(x=>x.id===id);frAddFriend(id,r?r.n:'AMIGO');frSend(id,{t:'acc',id:SAVE.pid,n:frName()});}
+async function frRequest(id,nm){const f=frS();id=String(id||'').trim().toUpperCase();
+ if(!frOk(id))return'ID inválido. São 6 letras/números, como no jogo do amigo.';if(id===SAVE.pid)return'Esse é o seu próprio ID 🙂';if(frIs(id))return'Vocês já são amigos.';
+ if(f.req.some(x=>x.id===id)){frAccept(id);return'Pronto! Vocês já são amigos.';}
+ try{await sigPost(frInbox(id),{t:'req',id:SAVE.pid,n:frName()});}catch(e){return'Sem conexão com o servidor. Tente de novo.';}
+ if(!f.out.includes(id))f.out.push(id);persist();return'Pedido enviado! Quando o amigo abrir o jogo e aceitar, ele aparece na sua lista.';}
+function frHandle(m){if(!m||!m.t)return;const f=frS();
+ if(m._ts&&m._ts<=f.last)return;if(m._ts){f.last=m._ts;persist();}
+ if(m.id&&m.n&&frOk(m.id)){const q=f.list.find(x=>x.id===m.id);if(q&&frClean(m.n)!=='JOGADOR'&&q.n!==frClean(m.n)){q.n=frClean(m.n);persist();}}
+ if(m.t==='req'&&frOk(m.id)&&m.id!==SAVE.pid){
+  if(frIs(m.id)){frSend(m.id,{t:'acc',id:SAVE.pid,n:frName()});return;}
+  if(f.out.includes(m.id)){frAddFriend(m.id,m.n);frSend(m.id,{t:'acc',id:SAVE.pid,n:frName()});frToast('✅ '+frClean(m.n)+' agora é seu amigo!');frRefresh();return;}
+  if(!f.req.some(x=>x.id===m.id)){f.req.push({id:m.id,n:frClean(m.n)});persist();frToast('👥 <b>'+frClean(m.n)+'</b> quer ser seu amigo!<br><span style="font-size:12px;color:#aef4ff">Abra 👥 Multijogador › Amigos</span>');frRefresh();}
+ }else if(m.t==='acc'&&frOk(m.id)){
+  if(f.out.includes(m.id)||f.req.some(x=>x.id===m.id)){frAddFriend(m.id,m.n);frToast('✅ <b>'+frClean(m.n)+'</b> aceitou! Agora são amigos.');frRefresh();}
+ }else if(m.t==='inv'&&frOk(m.id)&&frIs(m.id)&&/^\d{4}$/.test(String(m.code))){
+  if(nowS()-(m._ts||nowS())<100){FRX.inv={code:String(m.code),n:frClean(m.n),id:m.id,t:Date.now()};frShowInv();}
+ }}
+function frStart(){try{if(FRX.es||!SAVE.pid||typeof EventSource!=='function')return;
+ const es=FRX.es=new EventSource(SIGB()+'/'+frInbox(SAVE.pid)+'/sse?since=12h');
+ es.onmessage=ev=>{try{const e=JSON.parse(ev.data);if(e.event!=='message')return;const m=JSON.parse(e.message);m._ts=e.time;frHandle(m);}catch(_){}};}catch(e){}}
+setTimeout(frStart,3500);
+function frShowInv(){const v=FRX.inv;if(!v)return;if(Date.now()-v.t>90000){FRX.inv=null;return;}
+ if(G.st!=='menu'||!menuEl||MP.open||menuEl.querySelector('.frinv'))return;
+ const d=document.createElement('div');d.className='pop frinv';d.innerHTML=`<div class="pp pc"><h3>🏁 ${v.n} TE CHAMOU!</h3><div class="tt"><p>Quer correr agora numa sala só de amigos?</p></div><button class="pb go" data-act="frjoin" data-code="${v.code}">ACEITAR</button><button class="pb" data-act="frno">AGORA NÃO</button></div>`;menuEl.appendChild(d);}
+setInterval(frShowInv,1500);
+ACT.frjoin=d=>{const p=menuEl.querySelector('.frinv');if(p)p.remove();FRX.inv=null;olJoin(d.code);};
+ACT.frno=()=>{const p=menuEl.querySelector('.frinv');if(p)p.remove();FRX.inv=null;};
+function frInvite(inv,code){return sigPost(frInbox(inv.id),{t:'inv',code,id:SAVE.pid,n:frName()}).catch(()=>{});}
+/* presença: usa o mesmo registro que o jogo já grava no Firebase (a cada 60 s) */
+async function frPresence(){const f=frS();await Promise.all(f.list.map(async x=>{try{const r=await fetch(FBURL+'/players/'+x.id+'.json'),j=await r.json();FRX.pres[x.id]=j&&j.t?(Date.now()-j.t<150000?1:0):0;}catch(e){FRX.pres[x.id]=-1;}}));if(FRX.scr)frRender();}
+function frRefresh(){if(FRX.scr&&G.st==='menu'&&menuEl.querySelector('#frlist'))frRender();}
+function frRender(){const box=menuEl.querySelector('#frlist');if(!box)return;const f=frS();
+ const rq=f.req.map(r=>`<div class="pp" style="display:flex;align-items:center;gap:6px;padding:6px;margin:4px 0;border-color:#ffd23c"><div style="flex:1"><b>${r.n}</b> <span style="font-size:11px;color:#ffd23c">quer ser seu amigo (${r.id})</span></div><button class="pb sm go" data-act="fracc" data-id="${r.id}">ACEITAR</button><button class="pb sm" data-act="frrec" data-id="${r.id}">RECUSAR</button></div>`).join('');
+ const ls=f.list.map(x=>{const p=FRX.pres[x.id],on=p===1,un=p==null||p===-1;
+  return `<div class="pp" style="display:flex;align-items:center;gap:6px;padding:6px;margin:4px 0"><span style="font-size:18px;color:${on?'#59ff8a':'#5a5d80'}">●</span><div style="flex:1"><b>${x.n}</b> <span style="font-size:11px;color:#9a9cc8">${x.id} · ${on?'online':un?'...':'offline'}</span></div>${on||un?`<button class="pb sm go" data-act="frcall" data-id="${x.id}">🏁 CHAMAR</button>`:''}<button class="pb sm" data-act="frdel" data-id="${x.id}">${FRX.del===x.id?'CERTEZA?':'✖'}</button></div>`;}).join('');
+ box.innerHTML=(rq?'<b style="font-size:12px;color:#ffd23c">PEDIDOS</b>'+rq:'')+'<b style="font-size:12px;color:#aef4ff">MEUS AMIGOS ('+f.list.length+')</b>'+(ls||'<p style="margin:6px 0;font-size:12px;color:#9a9cc8">Ainda não tem amigos. Passe o seu ID pro amigo, ou digite o ID dele aqui em cima.</p>');}
+MENU.friends=()=>{G.st='menu';MP.lobbyOn=false;FRX.scr=true;FRX.del=null;const f=frS();
+ show(`${mtop('Amigos','mp')}<div class="mbody"><div class="hm" style="max-width:600px;margin:0 auto">
+ <div style="text-align:center"><span style="font-size:11px;color:#9a9cc8">SEU ID (passe pro amigo adicionar você)</span><div style="font:900 italic 34px Impact;color:#ffd23c;letter-spacing:4px">${SAVE.pid}</div><button class="pb sm" data-act="frshare" style="justify-content:center">📤 COMPARTILHAR MEU ID</button></div>
+ <input id="mpNick" class="ti" maxlength="12" placeholder="Seu nome (o amigo vê)" value="${SAVE.nick||''}">
+ <div style="display:flex;gap:6px;align-items:center"><input id="fradd" class="ti" maxlength="6" placeholder="ID do amigo" style="flex:1;margin:0;text-transform:uppercase"><button class="pb go" data-act="fradd" style="justify-content:center;flex:0 0 130px">ADICIONAR</button></div>
+ <p id="frst" style="margin:0;color:#ffd23c;font-size:12px"></p><div id="frlist"></div></div></div>`);
+ frRender();frPresence();clearInterval(FRX.tm);FRX.tm=setInterval(()=>{if(!FRX.scr||G.st!=='menu'||!menuEl.querySelector('#frlist')){FRX.scr=false;clearInterval(FRX.tm);return;}frPresence();},20000);};
+ACT.friends=()=>MENU.friends();
+ACT.fradd=async()=>{mpNick();const v=(menuEl.querySelector('#fradd')||{}).value,s=menuEl.querySelector('#frst');if(s)s.textContent='Enviando…';const m=await frRequest(v,'');const s2=menuEl.querySelector('#frst');if(s2)s2.textContent=m;frRender();};
+ACT.fracc=d=>{frAccept(d.id);frRender();const s=menuEl.querySelector('#frst');if(s)s.textContent='✅ Amigo adicionado!';frPresence();};
+ACT.frrec=d=>{const f=frS();f.req=f.req.filter(x=>x.id!==d.id);persist();frRender();};
+ACT.frdel=d=>{const f=frS();if(FRX.del===d.id){f.list=f.list.filter(x=>x.id!==d.id);FRX.del=null;persist();}else FRX.del=d.id;frRender();};
+ACT.frshare=()=>{const t='Me adiciona no CAR 3! Meu ID: '+SAVE.pid+'  Jogo: https://kauayuri9833-cell.github.io/Car-3/baixar.html';if(navigator.share)navigator.share({text:t}).catch(()=>{});else{try{navigator.clipboard.writeText(t);}catch(e){}frToast('ID copiado!');}};
+ACT.frcall=d=>{const x=frS().list.find(q=>q.id===d.id);if(!x)return;if(!mpOK()){frToast('Seu celular bloqueou a conexão entre jogadores.');return;}mpNick();olHost(false,{id:x.id,n:x.n});};
+/* adicionar quem você jogou junto na sala online (aparece na sala e no resultado) */
+function frPeerBtn(){const pr=MP.peer;if(!pr||!pr.id||!frOk(pr.id)||pr.id===SAVE.pid)return'';const f=frS();
+ if(frIs(pr.id))return'<div style="text-align:center;color:#59ff8a;font-size:12px;margin:4px 0">✅ '+frClean(pr.n)+' é seu amigo</div>';
+ if(f.out.includes(pr.id))return'<div style="text-align:center;color:#ffd23c;font-size:12px;margin:4px 0">Pedido enviado pra '+frClean(pr.n)+'</div>';
+ return`<button class="pb sm cy" data-act="frpeer" style="justify-content:center;margin:4px auto">➕ ADICIONAR ${frClean(pr.n)} COMO AMIGO</button>`;}
+ACT.frpeer=async()=>{const pr=MP.peer;if(!pr||!pr.id)return;const m=await frRequest(pr.id,pr.n);frToast(m);if(MP.open&&G.st==='menu'&&MP.lobbyOn)MENU.mplobby();else{const b=menuEl.querySelector('[data-act=frpeer]');if(b)b.outerHTML='<div style="text-align:center;color:#ffd23c;font-size:12px;margin:4px 0">'+m+'</div>';}};
+const _lobF=MENU.mplobby;MENU.mplobby=function(){_lobF.apply(this,arguments);try{if(!MP.open)return;const hm=menuEl.querySelector('.hm');if(hm)hm.insertAdjacentHTML('afterbegin',frPeerBtn());}catch(e){}};
+const _resF=MENU.result;MENU.result=function(r){_resF.apply(this,arguments);try{if(r&&r.cfg&&r.cfg.mode==='mp'){const h=frPeerBtn();if(h){const hm=menuEl.querySelector('.hm')||menuEl.querySelector('.mbody');if(hm)hm.insertAdjacentHTML('beforeend',h);}}}catch(e){}};
 /* ===== MODO PERSEGUIÇÃO: POLÍCIA x LADRÃO (cidade aberta, trânsito, tiros) ===== */
 const CHN={I:16,J:9,B:92,RW:16,SW:3},CHW=(CHN.I-1)*CHN.B,CHH=(CHN.J-1)*CHN.B;
 let CHG=null,CHC=null,CHS=null,CHR={role:'cop',dif:1},CHZ=null;
@@ -3251,9 +3321,11 @@ MENU.wc=()=>{G.st='menu';if(SAVE.wc&&SAVE.wc.v!==2){SAVE.wc=null;persist();}cons
 ACT.wc=()=>MENU.wc();ACT.wcstart=d=>{wcNew(d.c);MENU.wc();};ACT.wcreset=()=>{SAVE.wc=null;persist();MENU.wc();};
 ACT.wcgo=()=>{const W=SAVE.wc,s=W.stage,g=wcMyGroup(),P=WPLAN[s],L=P.L,map=wcMap(P.maps[W.race]);WCX.on=true;WCX.def=wcDef(W.car);WCX.own=SAVE.cars[W.car]||null;
  const n=g.length,LS=2.6,lanes=[];for(let i=0;i<n;i++)lanes.push((i-(n-1)/2)*LS);const pi=Math.floor(n/2),zp=lanes[pi],free=shuf(lanes.filter((_,i)=>i!==pi)),field=[];
- g.filter(i=>i!==0).forEach((id,i)=>{const d=wcGet(id),c=wcDef(d.car),P0=carP(c,{}),RP=Object.assign({},P0,{tf:P0.tf*(1.02+.06*d.str),gm:P0.gm*(.93-.1*d.str),cda:P0.cda*(.92-.15*d.str),mass:P0.mass*(.97-.08*d.str)}),et=perfectET(RP,L).et;
-  field.push({et,P:RP,skill:.95+.05*d.str,name:d.name,z:free[i],look:{col:c.col,acc:lighten(c.col,.6),shape:c.shape,rim:'#b8bccc',vis:{loft:1}}});});
  const me=perfectET(carP(WCX.def,wcUp(W.car)),L).et;
+ const wcBoost=(RP,target)=>{if(perfectET(RP,L).et<=target)return RP;let lo=0,hi=2.5,best=null;const mk=u=>Object.assign({},RP,{tf:RP.tf*(1+1.1*u),gm:RP.gm*(1-.05*u),cda:RP.cda*(1-.2*u),mass:RP.mass*(1-.14*u)});
+  for(let k=0;k<11;k++){const u=(lo+hi)/2,P=mk(u);if(perfectET(P,L).et<=target){best=P;hi=u;}else lo=u;}return best||mk(hi);};
+ g.filter(i=>i!==0).forEach((id,i)=>{const d=wcGet(id),c=wcDef(d.car),P0=carP(c,{}),RP0=Object.assign({},P0,{tf:P0.tf*(1.02+.06*d.str),gm:P0.gm*(.93-.1*d.str),cda:P0.cda*(.92-.15*d.str),mass:P0.mass*(.97-.08*d.str)}),RP=wcBoost(RP0,me*(1.045-.10*d.str)),et=perfectET(RP,L).et;
+  field.push({et,P:RP,skill:.95+.05*d.str,name:d.name,z:free[i],look:{col:c.col,acc:lighten(c.col,.6),shape:c.shape,rim:'#b8bccc',vis:{loft:1}}});});
  startRace({mode:'wc',grid:1,cars:n,field,zp,n:-1,L,name:WSTG[s],color:'#ffd23c',et:me,skill:.6,map,shape:0,reward:0,mission:null});};
 const _resW=MENU.result;
 MENU.result=r=>{const cfg=r.cfg;if(cfg.mode!=='wc'){_resW(r);return;}WCX.on=false;const W=SAVE.wc;if(!W){MENU.wc();return;}
@@ -3334,7 +3406,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v56',GAMEV='1.1.4';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v58',GAMEV='1.2.0';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
