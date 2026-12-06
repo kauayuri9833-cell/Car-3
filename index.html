@@ -2213,8 +2213,12 @@ ACT.trophies=()=>{const n=TROPH.filter(t=>t.has()).length;
 const MP={pc:null,dc:null,host:false,open:false,peer:null,rtt:100,oSt:false,remMe:false,remOpp:false,cfg:{L:402.3,map:0},code:''};
 const ICE={iceServers:[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]};
 const ICE0=ICE.iceServers.slice();
-async function mpIce(){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3500);const r=await fetch(PAYCFG.api+'/ice',{signal:ac.signal});clearTimeout(tm);const j=await r.json();
- if(j&&Array.isArray(j.iceServers)&&j.iceServers.length)ICE.iceServers=j.iceServers.concat(ICE0);}catch(e){ICE.iceServers=ICE0;}}
+async function mpIce(){MP.dbg={ice:'?',cand:{host:0,srflx:0,relay:0},err:[],st:'-'};try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3500);const r=await fetch(PAYCFG.api+'/ice',{signal:ac.signal});clearTimeout(tm);const j=await r.json();
+ if(j&&Array.isArray(j.iceServers)&&j.iceServers.length){ICE.iceServers=j.iceServers.concat(ICE0);MP.dbg.ice='OK';}else{ICE.iceServers=ICE0;MP.dbg.ice='sem TURN (resposta vazia)';}}catch(e){ICE.iceServers=ICE0;MP.dbg.ice='FALHOU ('+((e&&e.name)||'erro')+')';}}
+function mpDbg(pc){const d=MP.dbg;if(!d)return;pc.addEventListener('icecandidate',e=>{if(e.candidate&&e.candidate.type&&d.cand[e.candidate.type]!=null)d.cand[e.candidate.type]++;});
+ pc.addEventListener('icecandidateerror',e=>{if(d.err.length<3)d.err.push((e.errorCode||'?')+' '+String(e.url||'').replace(/^(turns?|stuns?):/,'').slice(0,26));});
+ pc.addEventListener('iceconnectionstatechange',()=>{d.st=pc.iceConnectionState;});}
+function mpDbgTxt(){const d=MP.dbg;if(!d)return '';return '<br><span style="font-size:11px;color:#9a9cc8">Diagnóstico: servidor de conexão '+d.ice+' · candidatos: direto '+d.cand.host+', stun '+d.cand.srflx+', relay '+d.cand.relay+' · estado: '+d.st+(d.err.length?' · erros: '+d.err.join('; '):'')+'</span>';}
 const mpSend=o=>{try{if(MP.dc&&MP.dc.readyState==='open')MP.dc.send(JSON.stringify(o));}catch(e){}};
 async function mpPack(o){const s=JSON.stringify(o);
  try{if(window.CompressionStream){const cs=new CompressionStream('deflate-raw'),w=cs.writable.getWriter();w.write(new TextEncoder().encode(s));w.close();
@@ -2262,10 +2266,10 @@ function startMp(L,mi){MP.oSt=false;MP.remMe=MP.remOpp=false;MP.lobbyOn=false;co
 function mpGo(){if(!MP.host)return;mpSend({t:'go',L:MP.cfg.L,map:MP.cfg.map});startMp(MP.cfg.L,MP.cfg.map);}
 function mpTryRem(){if(MP.host&&MP.remMe&&MP.remOpp)mpGo();}
 /* --- criar / entrar --- */
-async function mpHostCreate(){mpClose();MP.host=true;await mpIce();const pc=MP.pc=new RTCPeerConnection(ICE);micSetup(pc);pc.addTransceiver('audio',{direction:'sendrecv'});mpWire(pc.createDataChannel('g'));
+async function mpHostCreate(){mpClose();MP.host=true;await mpIce();const pc=MP.pc=new RTCPeerConnection(ICE);mpDbg(pc);micSetup(pc);pc.addTransceiver('audio',{direction:'sendrecv'});mpWire(pc.createDataChannel('g'));
  await pc.setLocalDescription(await pc.createOffer());await mpGather(pc);return mpPack({t:pc.localDescription.type,s:pc.localDescription.sdp});}
 async function mpAccept(code){const o=await mpUnpack(code);await MP.pc.setRemoteDescription({type:o.t,sdp:o.s});}
-async function mpJoin(code){const o=await mpUnpack(code);mpClose();MP.host=false;await mpIce();const pc=MP.pc=new RTCPeerConnection(ICE);micSetup(pc);pc.ondatachannel=e=>mpWire(e.channel);
+async function mpJoin(code){const o=await mpUnpack(code);mpClose();MP.host=false;await mpIce();const pc=MP.pc=new RTCPeerConnection(ICE);mpDbg(pc);micSetup(pc);pc.ondatachannel=e=>mpWire(e.channel);
  await pc.setRemoteDescription({type:o.t,sdp:o.s});pc.getTransceivers().forEach(t=>{if(t.receiver.track&&t.receiver.track.kind==='audio')t.direction='sendrecv';});await pc.setLocalDescription(await pc.createAnswer());await mpGather(pc);return mpPack({t:pc.localDescription.type,s:pc.localDescription.sdp});}
 /* --- telas --- */
 const mpNick=()=>{const i=menuEl.querySelector('#mpNick');if(i){SAVE.nick=i.value.trim().toUpperCase().slice(0,12)||'JOGADOR';persist();}};
@@ -2341,7 +2345,7 @@ async function olHost(quick){mpNick();OL.quick=!!quick;olStop();OL.got=false;
  let code=genCode();try{for(let i=0;i<6&&(await sigPoll(roomT(code),'15m')).some(x=>x.t==='offer');i++)code=genCode();}catch(e){}OL.code=code;OL.host=true;
  show(`${olHeader('Sala online')}<div class="mbody"><div class="hm" style="max-width:560px;margin:0 auto;text-align:center"><div style="font:900 italic 44px Impact;color:#ffd23c;letter-spacing:6px">${code}</div><p style="font-size:13px;color:#aef4ff;margin:0">Diga este número para o seu amigo. Ele digita em "Número da sala" e toca ENTRAR. Não saia do jogo.</p><p id="olst" style="font-size:13px;color:#cfd3ff">Criando sala…</p><button class="pb sm" data-act="olcancel" style="justify-content:center">CANCELAR</button></div></div>`);
  try{const offer=await mpHostCreate();await sigPost(roomT(code),{t:'offer',o:offer});
-  OL.es=sigSub(roomT(code),m=>{if(m.t==='answer'&&!OL.got){OL.got=true;olErr('Jogador encontrado! Conectando…');mpAccept(m.a).catch(()=>olErr('Falha ao conectar. Tente de novo.'));}});
+  OL.es=sigSub(roomT(code),m=>{if(m.t==='answer'&&!OL.got){OL.got=true;olErr('Jogador encontrado! Conectando…');setTimeout(()=>{if(!MP.open&&OL.got)olErr('Não conseguiu conectar (a internet de um dos dois pode estar bloqueando). Tente outra sala.'+mpDbgTxt());},25000);mpAccept(m.a).catch(()=>olErr('Falha ao conectar. Tente de novo.'));}});
   const c=myCar(),ann=()=>sigPost(LOBBYT,{t:'open',code,n:(SAVE.nick||'JOGADOR'),c:c.def.name}).catch(()=>{});
   ann();OL.timer=setInterval(ann,12000);olErr('Esperando um jogador entrar… (a sala aparece na lista dos outros)');
   if(quick){OL.poll=setInterval(async()=>{if(OL.got||!OL.code)return;try{const rs=(await olRooms()).filter(m=>m.code!==OL.code&&m.code<OL.code);if(rs.length){const t=rs[0].code;olDone();olJoin(t);}}catch(e){}},6000);}
@@ -2350,7 +2354,7 @@ async function olJoin(code){mpNick();olStop();OL.host=false;OL.code=null;
  show(`${olHeader('Sala online')}<div class="mbody"><div class="hm" style="max-width:560px;margin:0 auto;text-align:center"><div style="font:900 italic 22px Impact;color:#ffd23c">SALA ${code}</div><p id="olst" style="font-size:13px;color:#cfd3ff">Entrando…</p><button class="pb sm" data-act="olcancel" style="justify-content:center">CANCELAR</button></div></div>`);
  try{const ms=await sigPoll(roomT(code),'15m'),of=ms.filter(m=>m.t==='offer').pop();if(!of){olErr('Essa sala não existe mais. Volte e escolha outra.');return;}
   const ans=await mpJoin(of.o);await sigPost(roomT(code),{t:'answer',a:ans});olErr('Conectando… aguarde alguns segundos');
-  const tm=setTimeout(()=>{if(!MP.open)olErr('Não conseguiu conectar (a internet de um dos dois pode estar bloqueando). Tente outra sala.');},25000);OL.timer=tm;
+  const tm=setTimeout(()=>{if(!MP.open)olErr('Não conseguiu conectar (a internet de um dos dois pode estar bloqueando). Tente outra sala.'+mpDbgTxt());},25000);OL.timer=tm;
  }catch(e){olErr('Não consegui entrar. Tente outra sala.');}}
 ACT.olquick=async()=>{mpNick();olErr('Procurando jogador…');try{const rs=await olRooms();if(rs.length)olJoin(rs[0].code);else olHost(true);}catch(e){olErr('Sem conexão com o servidor de salas. Veja sua internet ou use o código (WhatsApp).');}};
 ACT.olcreate=()=>olHost(false);
@@ -3325,7 +3329,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v53',GAMEV='1.1.1';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v54',GAMEV='1.1.2';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
