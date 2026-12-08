@@ -994,8 +994,20 @@ let prevPop=0,prevCutF=false,prevGear=1,popQ=[];
 const INDK={i4:'turbo',i6t:'turbo',v6:'na',v8:'na',v8s:'sc',v10:'na',v12:'na',w16:'twin',v12g:'sc'};
 function sndKey(){const c=myCar(),up=c.own.up,k=up.eng?engSnd[up.eng]:c.def.snd;
  const ev=(up.escape||0)*.18+(up.escB||0)*.14+(up.escC||0)*.2+(up.escD||0)*.26;
- return{k,car:c.def.id,ind:up.eng?ENGINES[up.eng].ind:(INDK[k]||'na'),loud:1+ev,pop:1+(up.escD||0)*.25+(up.escC||0)*.12+(up.turD||0)*.1};}
+ return{k,eng:!!up.eng,car:c.def.id,ind:up.eng?ENGINES[up.eng].ind:(INDK[k]||'na'),loud:1+ev,pop:1+(up.escD||0)*.25+(up.escC||0)*.12+(up.turD||0)*.1};}
 let BST=0,lastT=0;
+/* ===== MOTOR POR GRAVAÇÃO REAL (carros listados em SMPCARS) ===== */
+const SMPCARS={cam:1},SMPG={cam:1.1};let SMP={};
+function smpLoad(id){if(SMP[id]||!AC)return;const S=SMP[id]={st:0,segs:[]};const sc=document.createElement('script');sc.src='snd_'+id+'.js?v='+(typeof GAMEV!=='undefined'?GAMEV:1);
+ sc.onload=()=>{const D=(window.SNDDATA||{})[id]||[];D.forEach(d=>{try{const bin=atob(d.b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  AC.decodeAudioData(u.buffer,buf=>{const src=AC.createBufferSource();src.buffer=buf;src.loop=true;const g=AC.createGain();g.gain.value=0;src.connect(g);g.connect(AC.destination);src.start();S.segs.push({rpm:d.rpm,src,g});S.segs.sort((a,b)=>a.rpm-b.rpm);if(S.segs.length===D.length)S.st=1;},()=>{S.st=-1;});}catch(e){S.st=-1;}});};
+ sc.onerror=()=>{S.st=-1;};document.head.appendChild(sc);}
+function smpUpdate(sk,rpm,thr,on,cutG,t){
+ for(const id in SMP){const S=SMP[id];if(S.st===1&&(id!==sk.car||sk.eng))S.segs.forEach(q=>q.g.gain.setTargetAtTime(0,t,.03));}
+ if(!SMPCARS[sk.car]||sk.eng||!AC)return false;smpLoad(sk.car);const S=SMP[sk.car];if(!S||S.st!==1)return false;
+ const G0=S.segs,n=G0.length,amp=on?cutG*(.35+.65*(thr||0))*(sk.loud||1)*(SMPG[sk.car]||1):0,w=new Array(n).fill(0);
+ if(rpm<=G0[0].rpm)w[0]=1;else if(rpm>=G0[n-1].rpm)w[n-1]=1;else for(let i=0;i<n-1;i++)if(rpm<G0[i+1].rpm){const x=Math.log(rpm/G0[i].rpm)/Math.log(G0[i+1].rpm/G0[i].rpm);w[i]=Math.cos(x*Math.PI/2);w[i+1]=Math.sin(x*Math.PI/2);break;}
+ G0.forEach((q,i)=>{q.src.playbackRate.setTargetAtTime(Math.max(.7,Math.min(1.5,rpm/q.rpm)),t,.04);q.g.gain.setTargetAtTime(amp*w[i],t,.04);});return true;}
 function audioUpdate(){
  if(!AC||!AN)return;const t=AC.currentTime,dt=Math.min(.1,Math.max(.001,t-lastT));lastT=t;let rpm=1000,thr=0,on=false,cut=false,sk=G.snd||{k:'i4',loud:1,pop:1},gear=1;
  if(G.st==='menu'){if(REV.act){rpm=REV.rpm;thr=REV.thr?1:0;on=!muted&&(REV.thr||REV.rpm>1080);sk=sndKey();}}
@@ -1008,6 +1020,7 @@ function audioUpdate(){
  AN.oA.frequency.setTargetAtTime(f*jit,t,.02);AN.oC.frequency.setTargetAtTime(f*(1+P.rough),t,.02);AN.oB.frequency.setTargetAtTime(f*.5,t,.02);
  const lope=rpm<1700?1+.25*Math.sin(t*6.28*(P.ig*1.6)):1,cutG=(cut||REV.cutOn&&G.st==='menu')?.1:1;
  AN.out.gain.setTargetAtTime(on?cutG*lope*P.g*(CARGAIN[sk.car]||1)*sk.loud*(.5+.5*(thr||0)):0,t,.02);
+ {const smp=smpUpdate(sk,rpm,thr,on,cutG,t);if(smp)AN.out.gain.setTargetAtTime(0,t,.02);}
  AN.lp.frequency.setTargetAtTime((350+rpm*P.lp*(thr?1.15:.65))*(ind==='na'?1.25:ind==='sc'?1.05:.88),t,.04);
  AN.nf.frequency.setTargetAtTime(500+rpm*.55,t,.05);AN.ng.gain.setTargetAtTime(on?P.noise*.03*(thr?1:.25)*Math.min(1,rpm/5000+.2):0,t,.05);
  const tgt=on&&thr?Math.max(0,Math.min(1,(rpm-2500)/4300)):0;BST+=(tgt-BST)*(ind==='twin'?.07:.045);if(!on)BST=0;
@@ -4275,7 +4288,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v81',GAMEV='1.6.9';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v82',GAMEV='1.7.0';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
