@@ -298,6 +298,10 @@ const CARS=[
  {id:'avs',cat:'SUPER',col:'#ffd400',gm:0.74,name:'Lamborghini Aventador SVJ',price:3900000,tier:7,tf:4.0,mass:1525,mu:1.62,cda:.5,shape:5,snd:'v12',glb:'avs',desc:'Superesportivo italiano V12, baixo e agressivo. Modelo \"2019 Lamborghini Aventador SVJ 63\" por Ddiaz Design (Sketchfab, CC BY 4.0).'},
  {id:'jes',cat:'HIPER',col:'#f2f4fa',gm:0.74,name:'Koenigsegg Jesko',price:5500000,tier:8,tf:4.6,mass:1420,mu:1.7,cda:.5,shape:5,snd:'v8s',glb:'jes',desc:'Hipercarro sueco com asa gigante, feito pra bater recorde. Modelo \"2019 Koenigsegg Jesko\" por kevin (sohyalebret, Sketchfab, CC BY 4.0).'},
  {id:'chi',cat:'HIPER',col:'#0b3aa8',gm:0.74,name:'Bugatti Chiron',price:6000000,tier:8,tf:4.7,mass:1995,mu:1.7,cda:.5,shape:5,snd:'w16',glb:'chi',desc:'Hipercarro W16 de luxo, o mais caro da loja. Modelo \"Bugatti Chiron\" por kevin (sohyalebret, Sketchfab, CC BY 4.0).'},
+ {id:'cam',cat:'MUSCLE',col:'#ffb000',gm:0.8,name:'Chevrolet Camaro SS',price:480000,tier:5,tf:2.6,mass:1800,mu:1.38,cda:.62,shape:3,snd:'v8s',glb:'cam',desc:'Muscle car americano com motor V8, ronco grosso e muita força. Modelo "Chevrolet Camaro SS 2009" (Sketchfab, CC BY).'},
+ {id:'civ',cat:'HOT HATCH',col:'#d4141c',gm:0.85,name:'Honda Civic Type R',price:260000,tier:4,tf:2.35,mass:1430,mu:1.38,cda:.6,shape:1,snd:'i4',glb:'civ',desc:'Hatch esportivo de tração dianteira, rápido e barato perto dos supercarros. Modelo "2023 Honda Civic Type R" (Sketchfab, CC BY).'},
+ {id:'rev',cat:'HIPER',col:'#ff6a00',gm:0.74,name:'Lamborghini Revuelto',price:7500000,tier:8,tf:4.65,mass:1772,mu:1.72,cda:.5,shape:5,snd:'v12',glb:'rev',desc:'Hipercarro híbrido V12, o novo topo da Lamborghini. Modelo "Lamborghini Revuelto" por Anatolian Studios (Sketchfab, CC BY).'},
+ {id:'r34',cat:'JDM',col:'#2a7bff',gm:0.84,name:'Nissan Skyline GT-R R34',price:180000,tier:4,tf:2.25,mass:1560,mu:1.4,cda:.58,shape:12,snd:'i6t',glb:'r34',desc:'Lenda japonesa de 6 cilindros turbo, perfeita pra quem sai do carro popular. Modelo "2006 Sunline Racing Nissan Skyline GT-R R34" (Sketchfab, CC BY).'},
  {id:'cor',cat:'CLÁSSICO',col:'#d8dce8',gm:0.95,name:'Toyota Corolla KE80',price:12000,tier:2,tf:1.35,mass:1050,mu:1.25,cda:.66,shape:2,snd:'i4',glb:'cor',desc:'Sedan clássico dos anos 80, ótimo para começar. Modelo \"Toyota Corolla KE80\" por remtromol (Sketchfab, CC BY 4.0).'},
  {id:'hb',cat:'POPULAR',col:'#e8e8ee',gm:0.95,name:'Hyundai HB20',price:24000,tier:2,tf:1.5,mass:1000,mu:1.27,cda:.66,shape:1,snd:'i4',glb:'hb',desc:'Hatch popular e econômico. Modelo \"Hyundai HB20 2024\" por zapkolenko07 (Sketchfab, CC BY 4.0).'}];
 const COLORS=['#e62b2b','#ffffff','#2a7bff','#ffb400','#2bd96a','#9a4dff','#ff4fa3','#222831'];
@@ -360,7 +364,7 @@ function carP(def,up){up=up||{};const E=ENGINES[up.eng||0];
  return{gm:def.gm,tf:def.tf*(1+0.10*(up.motor||0))*(1+0.03*(up.escape||0)+0.03*(up.admiss||0)+0.04*(up.ecu||0)+0.015*(up.escB||0)+0.02*(up.escC||0)+0.02*(up.escD||0))*E.tf,turbo:(up.turbo||0)+0.4*(up.turB||0)+0.6*(up.turC||0)+0.8*(up.turD||0),mu:def.mu+0.12*(up.pneu||0)+0.06*(up.susp||0),cut:1-0.1*(up.cambio||0),
   nos:1+(up.nitro||0),mass:def.mass+E.m-35*(up.carro||0)-8*(up.rodas||0),cda:def.cda-0.025*(up.carro||0),
   gr:up.tune&&up.tune.g?CFG.ratios.map((r,i)=>r*(up.tune.g[i]||1)):null,fdm:(up.tune&&up.tune.fd)||1};}
-const KEEPC=['p918','gt300','mclaren','f8','avs','jes','chi','cor','hb'];
+const KEEPC=['p918','gt300','mclaren','f8','avs','jes','chi','cor','r34','civ','rev','cam'];
 const OLDCARS=CARS.filter(c=>!KEEPC.includes(c.id));
 for(let i=CARS.length-1;i>=0;i--)if(!KEEPC.includes(CARS[i].id))CARS.splice(i,1);
 const carById=id=>CARS.find(c=>c.id===id)||((id==='kaiju'||id==='sakura')?OLDCARS.find(c=>c.id===id):undefined);
@@ -1381,7 +1385,7 @@ function softInit(g){if(g.UQ)return;g.SOFT=g.tex(cvTex(64,64,(x,w,h)=>{const gr=
 function billboard(g,cam,fwdv,pos,size,tint,mesh,sy){const f=fwdv,rx=f[2],rz=-f[0],rl=Math.hypot(rx,rz)||1;const r=[rx/rl,0,rz/rl];
  const m=new Float32Array([r[0]*size,0,r[2]*size,0,0,size*(sy||1),0,0,f[0]*size,0,f[2]*size,0,pos[0],pos[1],pos[2],1]);g.draw(mesh||g.UQ,m,tint);}
 const LOOK3={};
-const RIVMAP={0:'cor',1:'hb',2:'cor',3:'f8',4:'gt300',5:'mclaren',6:'p918',7:'avs',8:'cor',9:'hb',10:'jes',11:'f8',12:'chi',13:'avs',14:'mclaren'};
+const RIVMAP={0:'cor',1:'r34',2:'civ',3:'f8',4:'gt300',5:'mclaren',6:'p918',7:'avs',8:'cam',9:'r34',10:'jes',11:'f8',12:'chi',13:'rev',14:'mclaren'};
 function carLook3(g,l,low){const v=Object.assign({},l.vis);if(low&&!v.glb&&!v.loft&&l.shape<14&&typeof GLBCARS!=='undefined'){const k=RIVMAP[l.shape];if(k&&GLBCARS[k])v.glb=k;else if(k&&typeof glbWant==='function')glbWant(k,true);}if(low)v.lod=1;if(l.eng)v.eng=l.eng;if(!v.ne&&l.neon)v.ne=l.neon;return buildCar(g,l.shape,l.col,l.acc,v,l.rim,false);}
 let CAMMODE=(function(){try{return localStorage.getItem('car3cam')||'back';}catch(e){return'back';}})();
 let CAM3={x:0,y:3,z:0,sh:0};
@@ -3306,8 +3310,8 @@ function chAvoid(c,vt,st){for(const o of CHZ.all){if(o===c||o.dead)continue;cons
 function chDrive(c,dt,tx,tz,cap){if(c.rev>0){c.rev-=dt;cstep(c,dt,0,1,-c.rs);return;}if(Math.abs(c.v)<3&&c.dis<=0){c.stk=(c.stk||0)+dt;if(c.stk>.9){c.stk=0;c.nst=(c.nst||0)+1;if(c.nst>=2){c.nst=0;const ni=Math.round(c.x/CHN.B),nj=Math.round(c.z/CHN.B),ddx=Math.abs(c.x-ni*CHN.B),ddz=Math.abs(c.z-nj*CHN.B);if(ddx<ddz)c.x=chClamp(ni,0,CHN.I-1)*CHN.B;else c.z=chClamp(nj,0,CHN.J-1)*CHN.B;c.v=0;return;}c.rev=1.3;c.rs=Math.sign(chWrap(Math.atan2(tz-c.z,tx-c.x)-c.psi))||1;}}else{c.stk=0;if(c.v>20)c.nst=0;}const dx=tx-c.x,dz=tz-c.z,err=chWrap(Math.atan2(dz,dx)-c.psi);let st=chClamp(err*2.4,-1,1),vt=Math.min(cap||c.vm,c.vm)*Math.max(.32,1-Math.abs(err)*.5);
  [vt,st]=chAvoid(c,vt,st);if(c.dis>0){cstep(c,dt,0,1,0);return;}
  cstep(c,dt,c.v<vt?1:0,c.v>vt+3?chClamp((c.v-vt)/18,0,1):0,st);}
-function chMkLook(g,kind,i){if(kind==='cop')return buildCar(g,1,'#f2f3f7','#1a3aa0',{glb:'hb',lod:1},'#c8ccd8',false);if(kind==='fug')return buildCar(g,5,'#15151c','#ff9a1f',{glb:'cor',lod:1},'#d8a020',false);
- const cols=['#c0392b','#2a6ab8','#e8a02a','#2fa84a','#8a8a96','#eeeeee','#7a3aff','#222228','#ff7ab8'];return buildCar(g,[0,2,3,4,6,7,8,9,10][i%9],cols[i%cols.length],'#ffffff',{glb:['cor','hb','f8','gt300','mclaren','avs'][i%6],lod:1},'#b8bccc',false);}
+function chMkLook(g,kind,i){if(kind==='cop')return buildCar(g,1,'#f2f3f7','#1a3aa0',{glb:'gt300',lod:1},'#c8ccd8',false);if(kind==='fug')return buildCar(g,5,'#15151c','#ff9a1f',{glb:'cor',lod:1},'#d8a020',false);
+ const cols=['#c0392b','#2a6ab8','#e8a02a','#2fa84a','#8a8a96','#eeeeee','#7a3aff','#222228','#ff7ab8'];return buildCar(g,[0,2,3,4,6,7,8,9,10][i%9],cols[i%cols.length],'#ffffff',{glb:['cor','gt300','f8','gt300','mclaren','avs'][i%6],lod:1},'#b8bccc',false);}
 function chStart(){const g=CHG,D=CHDIF[CHR.dif],mc=myCar(),look=lookFor(mc.def,mc.own),vm=chClamp(50+(mc.def.tf||1.3)*8,58,78);
  const pl=chMk('me',0,0,0,vm,chCarParts(g,(mc.def.lst||LT_STYLE[mc.def.shape])||'super',look.col||'#d02020',{tn:look.vis&&look.vis.tn}));const sx=14*CHN.B,sz=4*CHN.B;pl.x=CHN.B*6;pl.z=CHN.B*4+4;pl.psi=0;pl.hp=100;pl.me=1;
  CHZ={t:0,T:D.tt,pl,all:[pl],cops:[],fug:null,tf:[],bust:0,fx:[],cam:{psi:0,x:pl.x,z:pl.z},sh:0,over:0,keys:{l:0,r:0,g:0,b:0,f:0,w:0,p:0},D,role:CHR.role,hurt:0,nextCop:0};
@@ -3750,7 +3754,7 @@ function buildGlb(g,id,col,vis,rim){const low=vis&&vis.lod?1:0,key=id+low,I=GLBC
  P.wheel=P.tire;P.wheelR=P.rim;return P;}
 
 /* ===== CARREGAMENTO SOB DEMANDA: cada carro 3D e um arquivo car_<id>.js baixado so quando precisa ===== */
-const GLBALL=['cor','hb','f8','gt300','mclaren','p918','avs','jes','chi'],GLBST={},GLBQ=[];let GLBBUSY=0,GLBUI=null;
+const GLBALL=['cor','r34','civ','rev','cam','f8','gt300','mclaren','p918','avs','jes','chi'],GLBST={},GLBQ=[];let GLBBUSY=0,GLBUI=null;
 function glbUi(){const need=GLBALL.filter(k=>GLBST[k]).length,done=GLBALL.filter(k=>GLBCARS[k]).length;
  if(!GLBUI){GLBUI=document.createElement('div');GLBUI.style.cssText='position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:5;pointer-events:none;font:700 11px sans-serif;color:#cfd3ff;background:rgba(10,10,24,.75);padding:3px 10px;border-radius:10px;display:none';document.body.appendChild(GLBUI);}
  const pend=GLBALL.filter(k=>GLBST[k]&&!GLBCARS[k]).length;
@@ -4271,7 +4275,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v77',GAMEV='1.6.5';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v81',GAMEV='1.6.9';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
