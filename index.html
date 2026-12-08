@@ -77,6 +77,16 @@ body.land #card .res b{font-size:13px}
 body.land .big{padding:10px}body.land .chips{margin:2px 0}
 body.land #tree{left:5px;top:22px;padding:4px 5px;gap:3px}body.land #tree i{width:12px;height:12px}body.land #tree i.s{width:7px;height:7px}
 body.land #hint{font-size:11px}
+/* tela cheia: pista ocupa tudo, botoes e relogios por cima */
+body.land #app{grid-template-rows:1fr 31%;background:#000}
+body.land #wrap{grid-column:1/-1;grid-row:1/-1;z-index:0}
+body.land #gauges{position:relative;z-index:3;grid-column:2;grid-row:2;align-self:end;pointer-events:none;filter:drop-shadow(0 0 6px #000)}
+body.land #gauges canvas{opacity:.93}
+body.land .rb{position:relative;z-index:3;opacity:.86}
+body.land #bGas{align-self:end;margin-bottom:10px;width:min(86%,150px)}
+body.land #bNos{align-self:start;margin-top:56px}
+body.land #bShift{align-self:end;margin-bottom:10px}
+body.land #hint{bottom:33%}
 
 #quit{position:absolute;right:50px;top:26px;background:#14141ccc;border:1px solid #3a3a4c;color:#fff;border-radius:8px;padding:4px 9px;font-size:15px}
 #menu{position:absolute;inset:0;z-index:30;background:radial-gradient(120% 100% at 50% 0%,#1d1840,#07070d 70%);display:flex;flex-direction:column;overflow:hidden}
@@ -180,8 +190,8 @@ body.land #bShift{grid-column:3;grid-row:2;width:min(86%,128px);justify-self:cen
  <div id="hud">
   <div id="gauges"><canvas id="tach" width="140" height="140"></canvas><canvas id="spd" width="140" height="140"></canvas></div>
   <div id="ctl">
-  <button class="rb" id="bGas"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="4" y="1" width="8" height="14" fill="#9aa3b8"/><rect x="5" y="2" width="6" height="12" fill="#3a3f52"/><g fill="#9aa3b8"><rect x="5" y="4" width="6" height="1"/><rect x="5" y="7" width="6" height="1"/><rect x="5" y="10" width="6" height="1"/></g></svg><span>GAS</span></button>
-  <button class="rb" id="bNos"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="6" y="1" width="4" height="2" fill="#cfd5e6"/><rect x="5" y="3" width="6" height="2" fill="#2a8aff"/><rect x="4" y="5" width="8" height="9" fill="#1f6fe0"/><rect x="4" y="5" width="2" height="9" fill="#59a8ff"/><rect x="7" y="7" width="3" height="5" fill="#e8f3ff"/></svg><span>NOS</span><b id="nosN">1</b></button>
+  <button class="rb" id="bGas"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="4" y="1" width="8" height="14" fill="#9aa3b8"/><rect x="5" y="2" width="6" height="12" fill="#3a3f52"/><g fill="#9aa3b8"><rect x="5" y="4" width="6" height="1"/><rect x="5" y="7" width="6" height="1"/><rect x="5" y="10" width="6" height="1"/></g></svg><span>ACELERAR</span></button>
+  <button class="rb" id="bNos"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="6" y="1" width="4" height="2" fill="#cfd5e6"/><rect x="5" y="3" width="6" height="2" fill="#2a8aff"/><rect x="4" y="5" width="8" height="9" fill="#1f6fe0"/><rect x="4" y="5" width="2" height="9" fill="#59a8ff"/><rect x="7" y="7" width="3" height="5" fill="#e8f3ff"/></svg><span>NITRO</span><b id="nosN">1</b></button>
   <button class="rb" id="bShift"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><polygon points="8,1 14,8 10,8 10,15 6,15 6,8 2,8" fill="#e8f6ff"/></svg><span id="shiftTxt">TROCAR</span></button>
  </div>
  </div>
@@ -1066,7 +1076,7 @@ function startRace0(cfg){
  hideMenu();G.st='stage';G.hold=0;G.wait=0.8+Math.random()*0.9;
  G.view=24;
  lightsState(false,0,false,false);
- hint('Segure o GAS para acelerar o motor');
+ hint('Segure ACELERAR para acelerar o motor');
 }
 function foulStart(){
  G.foul=true;G.st='done';lightsState(true,3,false,true);if(G.cfg.mode==='mp'||G.cfg.mode==='gr')mpSend({t:'foul'});
@@ -1131,24 +1141,24 @@ function simStep(dt){
   lightsState(staged,0,false,false);
   if(gr){
    if(staged&&!G.stSent){G.stSent=true;mpSend({t:'stg'});}
-   if(staged)GR.stgT=(GR.stgT||0)+dt;const all=grAllStg()||GR.stgT>20;hint(!staged?'Segure o GAS para acelerar o motor':all?'TODOS ESTAGIADOS! Segure o GAS…':'ESTAGIADO! Esperando os amigos…');
+   if(staged)GR.stgT=(GR.stgT||0)+dt;const all=grAllStg()||GR.stgT>20;hint(!staged?'Segure ACELERAR para acelerar o motor':all?'TODOS ESTAGIADOS! Segure ACELERAR…':'ESTAGIADO! Esperando os amigos…');
    if(staged&&GR.host&&all&&!G.treeGo){G.treeGo=true;grBc({t:'tree'});setTimeout(()=>{if(G.st==='stage'){G.st='tree';G.tt=0;}},250);}
   }else if(mp){
    if(staged&&!G.stSent){G.stSent=true;mpSend({t:'stg'});}
-   hint(!staged?'Segure o GAS para acelerar o motor':MP.oSt?'TODOS ESTAGIADOS! Segure o GAS…':'ESTAGIADO! Esperando o amigo…');
+   hint(!staged?'Segure ACELERAR para acelerar o motor':MP.oSt?'TODOS ESTAGIADOS! Segure ACELERAR…':'ESTAGIADO! Esperando o amigo…');
    if(staged&&MP.host&&MP.oSt&&!G.treeGo){G.treeGo=true;mpSend({t:'tree'});setTimeout(()=>{if(G.st==='stage'){G.st='tree';G.tt=0;}},Math.min(400,MP.rtt/2));}
   }else{
-   hint(staged?'ESTAGIADO! Segure o GAS com o ponteiro no verde…':'Segure o GAS para acelerar o motor');
+   hint(staged?'ESTAGIADO! Segure ACELERAR com o ponteiro no verde…':'Segure ACELERAR para acelerar o motor');
    if(staged&&G.hold>=0.5+G.wait){G.st='tree';G.tt=0;}}
  }else if(G.st==='tree'){
   step(p,dt);G.tt+=dt;
   const n=G.tt>=1.1?3:G.tt>=0.55?2:1;
   lightsState(true,n,false,false);
-  hint('Ponteiro no verde… toque em LARGAR no sinal VERDE!');
+  hint('Ponteiro no verde… toque em MARCHA no sinal VERDE!');
   if(G.tt>=1.65){G.st='race';G.rt=0;lightsState(true,0,true,false);}
  }else if(G.st==='race'){
   G.rt+=dt;
-  if(!p.launched)hint('TOQUE EM LARGAR!');
+  if(!p.launched)hint('TOQUE EM MARCHA!');
   else if(p.fin==null)hint('');
   if(G.xs){for(const x of G.xs){if(x.rem){if(x.car.launched)oAdv(x.car,dt);}else aiStep(x.ai,x.car,G.rt);}}else if(mp){if(o.launched){oAdv(o,dt);}}else aiStep(G.ai,o,G.rt);
   if(!p.launched&&p.rpm>=CFG.limit-1){/* limitador na largada */}
@@ -1770,7 +1780,7 @@ function drawGauges(now){
 }
 /* ===== LOOP ===== */
 let last=performance.now(),acc=0;
-function updCtl(){const p=G.p,pre=(G.st==='stage'||G.st==='tree'||(G.st==='race'&&!p.launched));$('shiftTxt').textContent=pre?'LARGAR':'TROCAR';$('nosN').textContent=p.nosLeft;$('bNos').classList.toggle('dis',p.nosLeft<=0||pre);}
+function updCtl(){const p=G.p,pre=(G.st==='stage'||G.st==='tree'||(G.st==='race'&&!p.launched));$('shiftTxt').textContent='MARCHA';$('nosN').textContent=p.nosLeft;$('bNos').classList.toggle('dis',p.nosLeft<=0||pre);}
 function frame(now){
  requestAnimationFrame(frame);
  const fdt=Math.min(0.05,(now-last)/1000);last=now;acc+=fdt;
@@ -1966,8 +1976,8 @@ ACT.snd=()=>{muted=!muted;$('snd').textContent=muted?'🔇':'🔊';audioInit();}
 let resetArm=false;
 ACT.reset=()=>{const b=menuEl.querySelector('[data-act=reset]');if(!resetArm){resetArm=true;b.textContent='TOQUE DE NOVO PARA CONFIRMAR';setTimeout(()=>{resetArm=false;},3000);return;}
  resetArm=false;SAVE=defSave();persist();MENU.home();};
-ACT.tut=()=>{SAVE.tut=true;persist();popup2(`<h3>COMO JOGAR</h3><div class="tt"><p><b>1. Largada:</b> segure <b>GAS</b> para acelerar o motor e deixe o ponteiro na <b style="color:#59ff8a">faixa verde</b>. No sinal <b style="color:#59ff8a">VERDE</b>, toque em <b style="color:#ff7a7a">LARGAR</b>. Cedo demais = largada queimada.</p>
- <p><b>2. Trocas:</b> segure o GAS e toque em <b style="color:#ff7a7a">TROCAR</b> quando o ponteiro estiver na zona verde (6,8–7,5 mil RPM).</p><p><b>3. NOS:</b> toque no botão azul para um turbo de 1,5 s. Compre mais cargas na loja.</p>
+ACT.tut=()=>{SAVE.tut=true;persist();popup2(`<h3>COMO JOGAR</h3><div class="tt"><p><b>1. Largada:</b> segure <b>ACELERAR</b> para acelerar o motor e deixe o ponteiro na <b style="color:#59ff8a">faixa verde</b>. No sinal <b style="color:#59ff8a">VERDE</b>, toque em <b style="color:#ff7a7a">MARCHA</b>. Cedo demais = largada queimada.</p>
+ <p><b>2. Trocas:</b> segure ACELERAR e toque em <b style="color:#ff7a7a">TROCAR</b> quando o ponteiro estiver na zona verde (6,8–7,5 mil RPM).</p><p><b>3. NITRO:</b> toque no botão azul para um turbo de 1,5 s. Compre mais cargas na loja.</p>
  <p><b>4. Carreira:</b> vença rivais, cumpra missões ⭐, ganhe 💰 e 💎, melhore o carro e libere novos mapas.</p></div><button class="pb go" data-act="closepop">ENTENDI</button>`);};
 
 /* ===== MODO CRIADOR (escondido) ===== */
@@ -2012,7 +2022,7 @@ function renderShop(){
  const T=[['cars','garage','CARROS'],['eng','motor','MOTORES'],['parts','turbo','PEÇAS'],['vis','rodas','VISUAL'],['decor','trophy','GARAGEM']];
  const tabs=`<div class="tabs2" style="display:flex;gap:4px;margin-bottom:6px">${T.map(([k,i,n])=>`<button class="pb ${SH.tab===k?'sel':''}" data-act="stab" data-t="${k}" style="flex:1;padding:6px 2px;font-size:11px;justify-content:center;gap:3px">${ic(i,16)} ${n}</button>`).join('')}</div>`;
  const m=myCar(),own=m.own,up=own.up,base=carStats(m.def,own);let body='';
- const head=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap"><img src="${carImg(m.def.shape,own.color,11,own.vis,m.def.glb)}" style="height:34px;image-rendering:pixelated"><b style="font-family:Impact;font-style:italic">${m.def.name}</b><span class="chip2">ET ≈ ${f2(base.et)} s</span><span class="chip2">NOS ×${base.P.nos}</span></div>`;
+ const head=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap"><img src="${carImg(m.def.shape,own.color,11,own.vis,m.def.glb)}" style="height:34px;image-rendering:pixelated"><b style="font-family:Impact;font-style:italic">${m.def.name}</b><span class="chip2">ET ≈ ${f2(base.et)} s</span><span class="chip2">NITRO ×${base.P.nos}</span></div>`;
  if(SH.tab==='cars'){
   body='<div class="cards">'+CARS.filter(c=>!c.auc||SAVE.cars[c.id]).map(c=>{const o=SAVE.cars[c.id],col=o?o.color:(SH.pv[c.id]||c.col),st=carStats(c,o),
    sws=o?'':`<div class="sws">${COLORS.slice(0,6).map(k=>`<button data-act="pv" data-c="${c.id}" data-k="${k}" class="${col===k?'sel':''}" style="background:${k}"></button>`).join('')}</div>`;
@@ -2719,12 +2729,12 @@ if(!SAVE.sp||SAVE.sp.v!==2){const o=SAVE.sp||{};SAVE.sp={v:2,fame:o.fame||0,ct:n
 if(SAVE.sp.rs!==1){SAVE.sp.rs=1;SAVE.sp.ct=null;SAVE.sp.tour=null;SAVE.sp.mr=0;try{persist();}catch(e){}}
 const TOUR_DAYS=6,TOUR_L=[2400,2400,3200,3200,3200,3200],TOUR_PTS=[12,9,7,5,4,3],TOUR_PRIZE=[.2,.14,.1,.07,.05,.03],WAIT=900000,MONTH_R=10;
 const BRANDS=[
- {id:'velox',n:'VELOX SPORT',tag:'Roupas esportivas',col:'#ff3b30',fame:0,pay:40000,gem:1,g:'chev',tour:{c:'Alemanha',flag:'🇩🇪',city:'Berlim',h:'Hotel Adlerblick',map:'autobahn',str:.45,nm:'COPA AUTOBAHN'}},
- {id:'nitro',n:'NITROLAB',tag:'Óleo e aditivos',col:'#ffc21a',fame:6,pay:90000,gem:1,g:'bolt',tour:{c:'Estados Unidos',flag:'🇺🇸',city:'Las Vegas',h:'Grand Neon Resort',map:'vegas',str:.55,nm:'DESERT NIGHT SERIES'}},
- {id:'titan',n:'TITAN ENERGY',tag:'Energético',col:'#8a4bff',fame:14,pay:200000,gem:2,g:'hex',tour:{c:'Emirados Árabes',flag:'🇦🇪',city:'Dubai',h:'Burj Palace Hotel',map:'dubai',str:.65,nm:'DUBAI GOLD CUP'}},
- {id:'hyper',n:'HYPERTYRE',tag:'Pneus de competição',col:'#2f8bff',fame:26,pay:420000,gem:3,g:'ring',tour:{c:'Japão',flag:'🇯🇵',city:'Tóquio',h:'Shinjuku Sky Hotel',map:'neon',str:.75,nm:'TOKYO DRIFT CUP'}},
- {id:'apex',n:'APEX MOTORS',tag:'Montadora esportiva',col:'#14d68f',fame:42,pay:800000,gem:4,g:'peak',tour:{c:'Noruega',flag:'🇳🇴',city:'Tromsø',h:'Aurora Lodge',map:'aurora',str:.85,nm:'ARCTIC MASTERS'}},
- {id:'strat',n:'STRATOS AIR',tag:'Companhia aérea mundial',col:'#7fe9ff',fame:60,pay:1600000,gem:6,g:'wing',tour:{c:'Inglaterra',flag:'🇬🇧',city:'Londres',h:'The Royal Grand',map:'ldn',str:.95,nm:'GRANDE PRÊMIO MUNDIAL (F1)'}}];
+ {id:'velox',n:'VELOX SPORT',tag:'Roupas esportivas',col:'#ff3b30',fame:12,pay:40000,gem:1,g:'chev',tour:{c:'Alemanha',flag:'🇩🇪',city:'Berlim',h:'Hotel Adlerblick',map:'autobahn',str:.45,nm:'COPA AUTOBAHN'}},
+ {id:'nitro',n:'NITROLAB',tag:'Óleo e aditivos',col:'#ffc21a',fame:45,pay:90000,gem:1,g:'bolt',tour:{c:'Estados Unidos',flag:'🇺🇸',city:'Las Vegas',h:'Grand Neon Resort',map:'vegas',str:.55,nm:'DESERT NIGHT SERIES'}},
+ {id:'titan',n:'TITAN ENERGY',tag:'Energético',col:'#8a4bff',fame:110,pay:200000,gem:2,g:'hex',tour:{c:'Emirados Árabes',flag:'🇦🇪',city:'Dubai',h:'Burj Palace Hotel',map:'dubai',str:.65,nm:'DUBAI GOLD CUP'}},
+ {id:'hyper',n:'HYPERTYRE',tag:'Pneus de competição',col:'#2f8bff',fame:220,pay:420000,gem:3,g:'ring',tour:{c:'Japão',flag:'🇯🇵',city:'Tóquio',h:'Shinjuku Sky Hotel',map:'neon',str:.75,nm:'TOKYO DRIFT CUP'}},
+ {id:'apex',n:'APEX MOTORS',tag:'Montadora esportiva',col:'#14d68f',fame:380,pay:800000,gem:4,g:'peak',tour:{c:'Noruega',flag:'🇳🇴',city:'Tromsø',h:'Aurora Lodge',map:'aurora',str:.85,nm:'ARCTIC MASTERS'}},
+ {id:'strat',n:'STRATOS AIR',tag:'Companhia aérea mundial',col:'#7fe9ff',fame:600,pay:1600000,gem:6,g:'wing',tour:{c:'Inglaterra',flag:'🇬🇧',city:'Londres',h:'The Royal Grand',map:'ldn',str:.95,nm:'GRANDE PRÊMIO MUNDIAL (F1)'}}];
 const brandOf=id=>BRANDS.find(b=>b.id===id);
 function brandLogo(b,sz){sz=sz||44;const c=b.col,gl={
  chev:`<path d="M10 28 L22 12 L34 28 L28 28 L22 19 L16 28Z" fill="#fff"/>`,
@@ -2735,7 +2745,7 @@ function brandLogo(b,sz){sz=sz||44;const c=b.col,gl={
  wing:`<path d="M6 26 Q22 6 38 14 Q22 16 14 28Z M10 32 Q24 20 36 22 Q24 26 18 34Z" fill="#fff"/>`}[b.g];
  return`<svg width="${sz}" height="${sz}" viewBox="0 0 44 44" style="flex:none"><rect x="1" y="1" width="42" height="42" rx="10" fill="${c}"/><rect x="1" y="1" width="42" height="42" rx="10" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>${gl}</svg>`;}
 const spFame=()=>Math.floor(SAVE.sp.fame);
-const spTier=()=>{const f=spFame();return f>=60?'LENDA MUNDIAL':f>=42?'ASTRO INTERNACIONAL':f>=26?'PROFISSIONAL':f>=14?'PROMESSA':'AMADOR';};
+const spTier=()=>{const f=spFame();return f>=600?'LENDA MUNDIAL':f>=380?'ASTRO INTERNACIONAL':f>=220?'PROFISSIONAL':f>=110?'PROMESSA':'AMADOR';};
 const nm0=n=>Math.round(n).toLocaleString('pt-BR');
 function spToast(html,col){const d=document.createElement('div');d.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;background:#14162a;border:2px solid '+(col||'#ffd23c')+';color:#fff;font:700 14px sans-serif;padding:10px 16px;border-radius:10px;max-width:88vw;text-align:center;box-shadow:0 4px 18px #000a';d.innerHTML=html;document.body.appendChild(d);setTimeout(()=>d.remove(),6000);}
 const tourMap=(b,day)=>b.tour.map==='ldn'?wcMap(['ldn_dia','ldn_noite','ldn_chuva','ldn_chuvanoite','ldn_noite','ldn_dia'][day]):(MAPS.find(m=>m.id===b.tour.map)||MAPS[0]);
@@ -2748,8 +2758,8 @@ const fT=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math
 /* --- fama e mês nas corridas normais --- */
 const _resSP=MENU.result;
 MENU.result=function(r){const cfg=r&&r.cfg,m=cfg&&cfg.mode;
- if(cfg&&m==='tour')return tourResult(r);
- let note=null;if(cfg&&m!=='mp'&&m!=='gr'){SAVE.sp.fame+=r.win?2:.4;note=spMonth();persist();}
+ if(cfg&&m==='sptour')return tourResult(r);
+ let note=null;if(cfg&&m!=='mp'&&m!=='gr'){SAVE.sp.fame+=r.win?.8:.15;note=spMonth();persist();}
  const out=_resSP.apply(this,arguments);if(note)setTimeout(()=>spToast(note),700);return out;};
 /* --- tela de patrocínio --- */
 MENU.sponsor=()=>{G.st='menu';const sp=SAVE.sp,f=spFame(),cur=sp.ct?brandOf(sp.ct):null,tr=sp.tour;
@@ -2791,7 +2801,7 @@ ACT.sptourgo=()=>{const sp=SAVE.sp,tr=sp.tour,b=tr&&brandOf(tr.b);if(!tr||!b)ret
  tr.rv.forEach((rv,i)=>{const c=wcDef(rv.car),P0=carP(c,{}),RP0=Object.assign({},P0,{tf:P0.tf*(1.02+.06*rv.str),gm:P0.gm*(.93-.1*rv.str),cda:P0.cda*(.92-.15*rv.str),mass:P0.mass*(.97-.08*rv.str)});
   let RP=boost(RP0,me*(1.045-.10*rv.str)),q=perfectET(RP,L);const tt=Math.max(560,pq.trap*(.994+.022*rv.str));if(q.trap<tt){RP=rivalPT(q.et,L,tt);q=perfectET(RP,L);}
   field.push({et:q.et,P:RP,skill:.95+.05*rv.str,name:rv.n,z:free[i],look:{col:c.col,acc:lighten(c.col,.6),shape:c.shape,rim:'#b8bccc',vis:{loft:1}}});});
- startRace({mode:'tour',grid:1,cars:n,field,zp,n:-1,L,name:b.tour.nm+' • CORRIDA '+(d+1),color:b.col,et:me,skill:.6,map,shape:0,reward:0,mission:null});};
+ startRace({mode:'sptour',grid:1,cars:n,field,zp,n:-1,L,name:b.tour.nm+' • CORRIDA '+(d+1),color:b.col,et:me,skill:.6,map,shape:0,reward:0,mission:null});};
 /* --- resultado de uma corrida do torneio: prêmios na hora --- */
 function spPart(b){const own=ensureOwn(SAVE.cars[SAVE.sel]||(SAVE.cars[SAVE.sel]={up:{}})),opts=PARTS.filter(p=>p.id!=='nitro'&&(own.up[p.id]||0)<(p.max||MAXLV));if(!opts.length){const m=Math.round(b.pay*.1);SAVE.money+=m;return`💰 ${nm0(m)} (carro já está no máximo)`;}
  const p=opts[(Math.random()*opts.length)|0];own.up[p.id]=(own.up[p.id]||0)+1;return`🔧 <b>${p.name}</b> nível ${own.up[p.id]} (peça nova, já instalada!)`;}
@@ -2801,7 +2811,7 @@ function tourResult(r){const sp=SAVE.sp,tr=sp.tour,b=tr&&brandOf(tr.b);if(!tr||!
  rows.forEach((q,i)=>{tr.pts[q.k]+=TOUR_PTS[i]||0;});const pos=rows.findIndex(q=>q.k===0);tr.day++;
  const last=tr.day>=TOUR_DAYS,t=b.tour,rw=[];
  const prize=Math.round(b.pay*TOUR_PRIZE[pos]);SAVE.money+=prize;sp.earn+=prize;rw.push(`💰 ${nm0(prize)} de prêmio da corrida`);
- sp.fame+=[4,2,1,.5,.3,.2][pos];
+ sp.fame+=[2,1,.5,.2,.1,0][pos];
  if(!G.foul&&(pos===0||(pos<3&&Math.random()<.5)))rw.push(spPart(b));
  const mnote=spMonth();if(mnote)rw.push(mnote);
  let body;
@@ -2813,7 +2823,8 @@ function tourResult(r){const sp=SAVE.sp,tr=sp.tour,b=tr&&brandOf(tr.b);if(!tr||!
   if(gem){SAVE.gems+=gem;rw.push('💎 '+gem);}
   if(fp===0){const car=AUCARS.map(x=>carById(x.id)).find(c=>c&&!SAVE.cars[c.id])||CARS.filter(c=>!SAVE.cars[c.id]).sort((x,y)=>y.price-x.price)[0];if(car){SAVE.cars[car.id]=ensureOwn({up:{},color:car.col});stat('cars');rw.push(`🏎️ Carro novo: <b>${car.name}</b> (já está na sua garagem!)`);}}
   if(sp.mr>0){const pro=Math.round(b.pay*.5*sp.mr/MONTH_R);SAVE.money+=pro;sp.earn+=pro;rw.push(`💼 Salário proporcional do mês: 💰 ${nm0(pro)}`);}
-  sp.fame+=[12,7,4,2,1,0][fp];sp.months++;sp.ct=null;sp.tour=null;sp.mr=0;persist();SPX.b=b;
+  {const fb=Math.round(b.pay*[3,2,1.2,.7,.4,.2][fp]);SAVE.money+=fb;sp.earn+=fb;rw.push(`💰 Bônus final do contrato: ${nm0(fb)}`);}
+  sp.fame+=[6,3,1.5,.5,0,0][fp];sp.months++;sp.ct=null;sp.tour=null;sp.mr=0;persist();SPX.b=b;
   body=`<h1 class="${fp===0?'win':'lose'}">${fp===0?'🏆 CAMPEÃO DO '+t.nm+'!':(fp+1)+'º LUGAR NO TORNEIO'}</h1><div class="pp" style="padding:6px;font-size:13px;text-align:left;margin:4px 0">${rw.map(x=>'<div>'+x+'</div>').join('')}</div><div style="font-size:12px;color:#9a9cc8">Contrato encerrado. Hora de voltar pro Brasil!</div>${tourTable(tr,b)}<button class="pb go" data-act="tourend" style="justify-content:center;margin-top:6px">✈ VOLTAR PRO BRASIL</button>`;}
  show(`${mtop('Resultado',null)}<div class="mbody"><div class="hm" style="max-width:560px;margin:0 auto;text-align:center">${body}</div></div>`);}
 ACT.tourend=()=>{const b=SPX.b;if(b)spPlane(b,'volta',()=>MENU.sponsor());else MENU.sponsor();};
@@ -4288,7 +4299,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v82',GAMEV='1.7.0';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v83',GAMEV='1.8.0';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
