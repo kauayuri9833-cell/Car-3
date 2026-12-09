@@ -468,7 +468,7 @@ function raceCfg(m,r){const n=m*6+r;let sk,et;
  if(n<36){sk=n/35;et=11.4-4.6*Math.pow(sk,0.9)-(r===5?0.08:0);}else{const q=(n-36)/(NMAP*6-37);sk=.9+.1*q;et=6.7-(6.7-REFE())*Math.pow(q,.9)-(r===5?0.05:0);}
  const [nm,col]=RIVALS[m][r].split('|');
  const base=RBASE[m],rew=Math.round(base*(1+r*0.12)*(r===5?2:1)/10)*10;
- const L=MAPL[m];return{n,m,r,L,name:nm,color:col,et:et*(n<36?(DFS(L)*(1-sk)+DF(L)*sk)*(1+.06*(1-sk)):DF2(L))*RFAC(m),skill:sk,lv:Math.min(1,sk),reward:rew,boss:r===5,mission:missionOf(n),shape:(n*5+3)%11,map:MAPS[m]};}
+ const L=MAPL[m];return{n,m,r,L,name:nm,color:col,et:et*(n<36?(DFS(L)*(1-sk)+DF(L)*sk)*(1+.06*(1-sk)):DF2(L))*RFAC(m),skill:sk,lv:Math.min(1,sk),reward:Math.round(rew*1.1),boss:r===5,mission:missionOf(n),shape:(n*5+3)%11,map:MAPS[m]};}
 /* ===== SAVE ===== */
 const SAVE_KEY='arrancada_v2';
 function defSave(){return{money:2500,gems:0,paints:[],sel:'cor',cars:{cor:{up:{},color:'#d8dce8'}},done:{},tut:false,decor:{},stats:{},mclaim:{}};}
@@ -2212,7 +2212,7 @@ ACT.tourcont=()=>{CT='tour';MENU.career();};
 const _resT=MENU.result;
 MENU.result=r=>{const cfg=r.cfg;let gain=0,gems=0,extra='';
  if(cfg.mode==='tour'&&SAVE.tour){const T=SAVE.tour,t=TTIERS[T.tier];
-  if(r.win){gain=t.fee*TMUL[T.round];if(T.round===3){gems=t.gem;extra='🏆 CAMPEÃO DO TORNEIO '+t.n+'!';SAVE.tour=null;stat('tourwin');stat('tourwin'+T.tier);}else{const nx=[T.cur[0]];for(let i=2;i<T.cur.length;i+=2)nx.push(rndPick([T.cur[i],T.cur[i+1]]));T.hist[T.round]=T.cur;T.cur=nx;T.round++;extra='Você avançou para a '+TRN[T.round]+'!';}}
+  if(r.win){gain=Math.round(t.fee*TMUL[T.round]*1.1);if(T.round===3){gems=t.gem;extra='🏆 CAMPEÃO DO TORNEIO '+t.n+'!';SAVE.tour=null;stat('tourwin');stat('tourwin'+T.tier);}else{const nx=[T.cur[0]];for(let i=2;i<T.cur.length;i+=2)nx.push(rndPick([T.cur[i],T.cur[i+1]]));T.hist[T.round]=T.cur;T.cur=nx;T.round++;extra='Você avançou para a '+TRN[T.round]+'!';}}
   else{extra='Você foi eliminado do torneio.';SAVE.tour=null;}
   SAVE.money+=gain;SAVE.gems+=gems;persist();}
  _resT(r);
@@ -4299,7 +4299,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v83',GAMEV='1.8.0';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v84',GAMEV='1.8.1';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
