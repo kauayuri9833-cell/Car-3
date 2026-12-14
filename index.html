@@ -4304,7 +4304,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v111',GAMEV='1.1.1';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v112',GAMEV='1.1.1';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
@@ -5623,8 +5623,14 @@ function spend(n){n=Math.round(n);if(n<=0)return;try{SAVE.money=Math.max(0,SAVE.
 function pay(n){n=Math.round(n);if(n<=0)return;try{SAVE.money+=n;persist();}catch(e){}S.earned=(S.earned||0)+n;}
 function notify(t){const e=$('owNote');if(!e)return;e.textContent=t;e.style.opacity=1;clearTimeout(S.nt);S.nt=setTimeout(()=>{e.style.opacity=0;},3600);}
 /* ---------- entrada e saida de veiculos ---------- */
+function nearSteal(){const p=S.p;if(S.inside||!S.tm||!S.tm.length)return null;let best=null,bd=3.4;for(const q of S.W.parked){if(q.taken)continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;best={steal:1,pk:q};}}for(const n of S.npc){if(n.cop||n.bk||Math.abs(n.v)>7)continue;const d=Math.hypot(n.x-p.x,n.z-p.z);if(d<bd){bd=d;best={steal:1,npc:n};}}return best;}
+function hexOf(c){return '#'+c.map(v=>('0'+Math.round(Math.min(1,v)*255).toString(16)).slice(-2)).join('');}
+function stealCar(t){const TM=S.tm,src=t.pk||t.npc,ci=src.ci,tid=OW.TRAFFIC[ci%TM.length];let def=null;try{def=CARS.find(c=>c.glb===tid);}catch(e){}const col=hexOf(OW.PAL[t.pk?(ci*5+1)%OW.PAL.length:(ci*3+2)%OW.PAL.length]);
+ let x,z,psi;if(t.pk){x=src.x;z=src.z;psi=-src.yaw;src.taken=true;}else{x=src.x;z=src.z;psi=src.psi;const P=C.PITCH,N=C.N||3,p=S.p;src.ax=Math.random()<.5?0:1;src.k=clamp(Math.round((src.ax===0?p.z:p.x)/P)+2,-N,N);src.dir=1;npcPlace(src,clamp((src.ax===0?p.x:p.z)+220,-N*P+18,N*P-18));src.v=0;src.next=null;src.wq=null;}
+ const v=mkCar(S.R,{id:tid,def:def||{name:'Carro roubado',tier:3},color:col,stolen:1},x,z,psi);v.stolen=1;const old=S.veh.filter(w=>w.stolen&&!w.occ);if(old.length>=3)S.veh.splice(S.veh.indexOf(old[0]),1);S.veh.push(v);
+ if(OW.P&&OW.P.sayAt)OW.P.sayAt({pos:()=>[x+3,z+1]},t.npc?'Ei! LADRÃO!! 😡':'Alarme: BIIIP BIIIP 🚨',3,'#fff',2.0);if(OW.A&&OW.A.honk)OW.A.honk();notify('🚨 Você roubou um carro!');return v;}
 function nearVeh(){let best=null,bd=1e9;const p=S.p;for(const v of S.veh){const c=vehCenter(v),d=Math.hypot(c[0]-p.x,c[1]-p.z)-(v.kind==='car'?(v.I.L||4.4)/2*.8:1);if(d<4.2&&d<bd){bd=d;best=v;}}return best;}
-function enter(v){S.inp.jx=0;S.inp.jy=0;v.occ=true;S.veh0=v;S.mode=v.kind;S.flash=.5;S.cam.auto=1;S.cam.dist=v.kind==='car'?7.6:5.6;if(v.kind==='bike'){v.whl=0;v.whv=0;v.crash=0;}notify(v.kind==='car'?'Dirigindo '+(v.cfg.def&&v.cfg.def.name||'carro'):'Moto: '+OW.BIKENAMES[v.id]+' • use GRAU + ACELERAR para empinar');}
+function enter(v){if(v.uber&&OW.SOC&&OW.SOC.uberRide){OW.SOC.uberRide(v);return;}S.inp.jx=0;S.inp.jy=0;v.occ=true;S.veh0=v;S.mode=v.kind;S.flash=.5;S.cam.auto=1;S.cam.dist=v.kind==='car'?7.6:5.6;if(v.kind==='bike'){v.whl=0;v.whv=0;v.crash=0;}notify(v.kind==='car'?'Dirigindo '+(v.cfg.def&&v.cfg.def.name||'carro'):'Moto: '+OW.BIKENAMES[v.id]+' • use GRAU + ACELERAR para empinar');}
 function leave(){const v=S.veh0;if(!v)return;v.occ=false;S.mode='foot';const d=vehDims(v),side=v.kind==='car'?d.hw+1.0:.95,c=Math.cos(v.psi),s=Math.sin(v.psi);const lx=s*side,lz=-c*side;const cc=vehCenter(v);let px=cc[0]+lx,pz=cc[1]+lz;if(v.kind==='bike'){px=v.x+c*(v.I.rx+.3)+lx;pz=v.z+s*(v.I.rx+.3)+lz;}
  const o=S.W.pushOut(px,pz,.4,C.PLATE,true);S.p.x=o.x;S.p.z=o.z;S.p.psi=v.psi;S.p.y=S.W.groundH(S.p.x,S.p.z);S.p.vy=0;S.p.speed=0;v.thr=0;v.hs=1;if(Math.abs(v.v)<7){v.vx=v.vz=v.v=v.vl=0;}S.veh0=null;S.flash=.4;S.cam.dist=4.4;S.cam.auto=0;}
 /* ---------- fisica: jogador a pe ---------- */
@@ -5763,15 +5769,15 @@ function loop(now){if(!S.on)return;S.raf=requestAnimationFrame(loop);const raw=(
  if(S.paused){S.t-=dt;S.fr--;return;}try{const ns=dt>.026?2:1;for(let q=0;q<ns;q++){update(dt/ns);if(q<ns-1){S.inp.act=false;S.inp.pop=false;}}render(dt);}catch(e){S.err=e;console.error(e);if(!S.errShown){S.errShown=1;notify('Erro: '+(e&&e.message));}}
  S.inp.act=false;S.inp.pop=false;}
 function update(dt){const I=S.inp,p=S.p,W=S.W;S.dtl=dt;if(S.tryOn||S.lockMove){I.jx=0;I.jy=0;I.jump=false;}
- if(S.mode==='foot'){updFoot(dt);S.near=nearVeh();}
+ if(S.mode==='foot'){updFoot(dt);S.near=nearVeh()||nearSteal();}
  for(const v of S.veh){if(v!==S.veh0)updVeh(v,dt,false);}
  if(S.veh0){S.veh0.hs=0;updVeh(S.veh0,dt,true);const v=S.veh0,c=vehCenter(v);p.x=v.x;p.z=v.z;p.y=v.y;}
- if(I.act){if(S.mode==='foot'){if(!(OW.P&&OW.P.act())&&S.near)enter(S.near);}else leave();}I.jump=false;
+ if(I.act){if(S.mode==='foot'){if(!(OW.P&&OW.P.act())&&S.near)enter(S.near.steal?stealCar(S.near):S.near);}else leave();}I.jump=false;
  for(const n of S.npc){if(n.cop&&n.mode!=='patrol')continue;npcUpdate(n,dt);}
  for(const pd of S.peds){if(pd.hid)continue;if(pd.sayCd>0)pd.sayCd-=dt;if(pd.st>0)pd.st-=dt;if(pd.down>0){pd.down-=dt;if(pd.down<=0&&pd.vict){pd.vict=0;pd.mad=6;pd.pause=6;}continue;}
   if(pd.mad>0)pd.mad-=dt;if(pd.talk>0){pd.talk-=dt;if(!(OW.SOC&&OW.SOC.open))pd.talk=Math.min(pd.talk,1);}
   if(S.mode==='foot'&&!S.inside&&(pd.bcd||0)<=0&&p.speed>1.6){const pp=pedPos(pd);if(Math.hypot(pp[0]-p.x,pp[1]-p.z)<.75){pd.bcd=4;if(OW.P&&OW.P.react)OW.P.react('bump',pd);p.speed*=.3;}}if(pd.bcd>0)pd.bcd-=dt;
-  if(pd.pause>0)pd.pause-=dt;else{const k=pd.fl>0?2.6:1;pd.s+=pd.dir*pd.sp*k*dt;pd.wph+=dt*pd.sp*k/1.45;if(pd.fl<=0&&Math.random()<dt*.05)pd.pause=2+Math.random()*5;}
+  if(pd.talk>0){}else if(pd.pause>0)pd.pause-=dt;else{const k=pd.fl>0?2.6:1;pd.s+=pd.dir*pd.sp*k*dt;pd.wph+=dt*pd.sp*k/1.45;if(pd.fl<=0&&Math.random()<dt*.05)pd.pause=2+Math.random()*5;}
   if(pd.fl>0)pd.fl-=dt;
   if(S.veh0&&Math.abs(S.veh0.v)>9&&pd.fl<=0){const pp=pedPos(pd),cc=vehCenter(S.veh0);const dd=Math.hypot(pp[0]-cc[0],pp[1]-cc[1]);if(dd<9){pd.fl=2.4;pd.pause=0;pd.dir*=-1;if(dd<4.5&&OW.P&&OW.P.react&&Math.random()<.6)OW.P.react('near',pd);}}
   if((S.fr+pd.idx*7)%40===0){const pp=pedPos(pd);if(Math.hypot(pp[0]-p.x,pp[1]-p.z)>140){const N=C.N||3,bi=clamp(Math.floor(p.x/C.PITCH),-N,N-1),bj=clamp(Math.floor(p.z/C.PITCH),-N,N-1);pd.bi=clamp(bi+((Math.random()*3)|0)-1,-N,N-1);pd.bj=clamp(bj+((Math.random()*3)|0)-1,-N,N-1);pd.s=Math.random()*300;}}}
@@ -5793,7 +5799,7 @@ function update(dt){const I=S.inp,p=S.p,W=S.W;S.dtl=dt;if(S.tryOn||S.lockMove){I
  updHud(dt);}
 function updHud(dt){const m=S.mode,v=S.veh0,$$=id=>$(id);const show=(id,on)=>{const e=$$(id);if(e)e.style.display=on?'flex':'none';};
  show('obGas',m!=='foot');show('obBrk',m!=='foot');show('obRev',m!=='foot');show('obHb',m==='car');show('obNit',m==='car');show('obJmp',m==='foot');show('obRun',m==='foot');show('obWh',m==='bike');show('obSt',m==='bike');show('obL',m!=='foot');show('obR',m!=='foot');const jb=$$('owJ');if(jb){jb.style.display=m==='foot'?'block':'none';}
- const near=S.mode==='foot'?S.near:v;const ph=OW.P&&OW.P.hint();const a=$$('obAct');if(a){a.style.display=((near||ph)?'flex':'none');a.textContent=ph||(m==='foot'?(near&&near.kind==='bike'?'MONTAR':'ENTRAR'):(m==='bike'?'DESMONTAR':'SAIR'));}
+ const near=S.mode==='foot'?S.near:v;const ph=OW.P&&OW.P.hint();const a=$$('obAct');if(a){a.style.display=((near||ph)?'flex':'none');a.textContent=ph||(m==='foot'?(near&&near.steal?'🚗 ROUBAR CARRO':near&&near.uber?'🚕 ENTRAR NO UBER':near&&near.kind==='bike'?'MONTAR':'ENTRAR'):(m==='bike'?'DESMONTAR':'SAIR'));}
  const sp=$$('owSpd');if(sp){sp.style.display=m==='foot'?'none':'block';if(v){$$('owKm').textContent=Math.round(Math.abs(v.v)*3.6);}}
  const wh=$$('owWh');if(wh){const on=m==='bike';wh.style.display=on?'block':'none';if(on){$$('owWhB').style.width=Math.round(clamp(v.whl/WH.max,0,1)*100)+'%';$$('owWhB').style.background=v.whl>WH.crit+.1?'#ff5555':(Math.abs(v.whl-WH.mid)<WH.tol?'#59ff8a':'#ffd23c');$$('owWhT').textContent=v.whT>0?'GRAU '+v.whT.toFixed(1)+'s':(v.crash>0?'CAIU!':'GRAU');$$('owWhS').textContent='Pontos: '+Math.round(S.score)+(v.whBest?'  Recorde: '+v.whBest.toFixed(1)+'s':'')+(v.whT>0?'   +'+Math.round(v.whScore):'');}}
  // minimapa
@@ -5875,7 +5881,7 @@ function drawAll(R,shadow,eye,lightOn){const W=S.W;
  for(const v of S.veh){const d=Math.hypot(v.x-eye[0],v.z-eye[2]);if(d>(shadow?40:200))continue;if(v.kind==='car')drawCarV(R,v,shadow,lightOn&&(v.occ||night0()));else drawBike(R,v,shadow,lightOn&&(v.occ||night0()),v.brake);}
  // carros parados e transito (modelos reais da garagem)
  const TM=S.tm,PAL=OW.PAL;if(TM&&TM.length){const sd=shadow?0:150;
-  if(!shadow)for(const q of W.parked){const d=Math.hypot(q.x-eye[0],q.z-eye[2]);if(d>sd)continue;const A=TM[q.ci%TM.length],y=W.groundH(q.x,q.z);const b=M4.mul(M4.T(q.x,y,q.z),M4.RY(q.yaw));drawCarGen(R,A,b,0,0,shadow,lightOn&&night0(),PAL[(q.ci*5+1)%PAL.length],false);}
+  if(!shadow)for(const q of W.parked){if(q.taken)continue;const d=Math.hypot(q.x-eye[0],q.z-eye[2]);if(d>sd)continue;const A=TM[q.ci%TM.length],y=W.groundH(q.x,q.z);const b=M4.mul(M4.T(q.x,y,q.z),M4.RY(q.yaw));drawCarGen(R,A,b,0,0,shadow,lightOn&&night0(),PAL[(q.ci*5+1)%PAL.length],false);}
   if(!shadow)for(const n of S.npc){if(!n.bk)continue;const d=Math.hypot(n.x-eye[0],n.z-eye[2]);if(d>sd)continue;n.lean=lerp(n.lean,clamp(n.st*n.v*.05,-.5,.5),.15);n.steer=n.st*.8;n.spinF=n.spinR=n.spin*.31/(n.I.Rr||.31);const bb=drawBike(R,n,false,lightOn,n.brk);if(!n.rig)n.rig=new Rig(S.ch);ridePose(n,0,n.rig);for(const m of S.ch.meshes)R.draw(m.mesh,bb,n.rig.pose,m.mesh.mat.tex?n.tint:undefined);}
   if(!shadow)for(const n of S.npc){if(n.cop||n.bk)continue;const d=Math.hypot(n.x-eye[0],n.z-eye[2]);if(d>sd+30)continue;const A=TM[n.ci%TM.length];const b=M4.mul(M4.T(n.x,0,n.z),M4.RY(-n.psi));drawCarGen(R,A,b,n.spin,n.st,shadow,lightOn,PAL[(n.ci*3+2)%PAL.length],n.brk);}}
  // pedestres
@@ -5885,7 +5891,7 @@ function drawAll(R,shadow,eye,lightOn){const W=S.W;
  if(S.dbgLine&&!shadow){const L=S.dbgLine;S.people.forEach((ch,k)=>{if(!ch._r)ch._r=new Rig(ch);const r=ch._r;if(L.walk)r.sample('walk',L.ph,r.q,r.hp);else{r.q.set(S.idleQ);r.hp[0]=S.idleHp[0];r.hp[1]=S.idleHp[1];r.hp[2]=S.idleHp[2];}for(let i=0;i<r.J;i++)r.D[i]=null;r.fk();r.finish();const M=M4.mul(M4.T(L.x+Math.cos(L.a)*(k-3.5)*1.1,L.y,L.z+Math.sin(L.a)*(k-3.5)*1.1),M4.RY(-L.f));for(const m of ch.meshes)R.draw(m.mesh,M,r.pose);});}
  if(OW.X&&!shadow)OW.X.draw(R,shadow,eye,lightOn);if(OW.P&&OW.P.draw&&!shadow)OW.P.draw(R,eye);}
 const night0=()=>S.R&&S.R.env.night>.15;
-OW.rotZ=rotZ;OW.H={spend,mkNpc,npcPlace,npcUpdate,pedPos,leave,enter,drawCarGen,vehCenter,vehDims,notify,pay,emit,angd,lightState};
+OW.rotZ=rotZ;OW.H={stealCar,mkCar,spend,mkNpc,npcPlace,npcUpdate,pedPos,leave,enter,drawCarGen,vehCenter,vehDims,notify,pay,emit,angd,lightState};
 })();
 /* ===== MAPA ABERTO - parte 4: missoes (entrega, racha, desafio de grau), policia e estrelas ===== */
 (function(){
@@ -6499,7 +6505,7 @@ function job(c){return T(JOBS[hashS(c.id+'j')%JOBS.length],c).replace('professor
 const FAV={cor:['azul','preto','vermelho','verde','rosa','roxo'],comida:['pizza','hambúrguer','lasanha','açaí','churrasco','sushi','feijoada'],musica:['funk','pagode','sertanejo','trap','rock','pop','forró'],cantor:['Anitta','Ludmilla','Matuê','Gusttavo Lima','Marília Mendonça','Veigh'],cantora:['Anitta','Ludmilla','Marília Mendonça','Iza'],time:['Flamengo','Corinthians','Palmeiras','São Paulo','Vasco','Grêmio','Fortaleza','Ceará'],filme:['Velozes e Furiosos','Vingadores','Titanic','Cidade de Deus','Toy Story'],serie:['Round 6','Stranger Things','La Casa de Papel','Friends'],bebida:['suco de maracujá','refri','café','água de coco'],lugar:['praia','shopping','a casa da minha mãe kkk','cinema'],jogo:['Free Fire','Minecraft','FIFA','GTA'],carro:['Lamborghini','Civic','Golf GTI','Mustang','Porsche']};
 /* ---------- onde a pessoa esta agora ---------- */
 function guestOf(c){return SOC.guests.find(q=>q.id===c.id);}
-function stateOf(c){const q=guestOf(c);if(q){if(q.st==='travel')return 'coming';if(q.st==='change')return 'changing';if(q.inW)return 'pool';if(NAV&&!inNav(q.x,q.z))return 'walkwith';return 'with';}
+function stateOf(c){const q=guestOf(c);if(q){if(q.ride)return 'ride';if(q.st==='travel')return 'coming';if(q.st==='change')return 'changing';if(q.inW)return 'pool';if(NAV&&!inNav(q.x,q.z))return 'walkwith';return 'with';}
  if(SOC.face&&SOC.face.c===c)return 'face';return 'away';}
 function together(c){const q=guestOf(c);if(q&&q.st!=='travel'&&q.st!=='change'&&Math.hypot(q.x-S.p.x,q.z-S.p.z)<7)return q;return null;}
 const ACT=[[0,6,['Tava quase dormindo kkk','Sem sono, mexendo no celular 😴'],'em casa'],[6,9,['Tomando café ☕','Acordei agora, tô me arrumando'],'em casa'],[9,12,['Trabalhando 😩','No trampo, mas pode falar'],'no trabalho'],[12,14,['Almoçando 🍽️','Comendo alguma coisa aqui'],'almoçando perto do trabalho'],[14,18,['Trabalhando ainda','Resolvendo umas coisas na rua','Na academia 💪'],'na rua'],[18,21,['Acabei de chegar em casa','Jantando agora','Vendo série 📺'],'em casa'],[21,24,['Em casa, deitad{o} vendo série','Ouvindo música 🎧','De boa em casa'],'em casa']];
@@ -6508,6 +6514,7 @@ function doingLine(c){const st=stateOf(c);
  if(st==='pool')return pick(['Tô aqui na piscina contigo, ué kkk 🏊','Nadando aqui do teu lado 😄','Curtindo essa água contigo, tá uma delícia!','Boiando aqui, olha pra mim kkk'],c);
  if(st==='with')return pick(['Tô aqui na tua casa contigo, ué kkk','Tô do teu lado, olha pra cá kkk','Conhecendo tua casa, que lugar top!'],c);
  if(st==='changing')return pick([T('Tô me trocando, já saio!',c),c.fem?'Colocando o biquíni, rapidinho!':'Colocando a bermuda, já vou!'],c);
+ if(st==='ride')return pick(['Tô aqui no carro contigo, ué kkk','Curtindo o passeio contigo 🚗'],c);
  if(st==='walkwith')return pick(['Tô andando aqui contigo, ué kkk','Indo pra tua casa contigo!'],c);
  if(st==='coming')return pick(['Tô a caminho, já já chego!','No caminho pra tua casa 🚗','Quase chegando aí!'],c);
  if(st==='face')return pick(['Tô aqui conversando contigo, ué kkk','Tava andando por aqui e você me parou kkk'],c);
@@ -6596,7 +6603,7 @@ function reply(c,raw,ctx){const I=intents(raw),L=I.L,p=PP(c),m=mood(c),fem=c.fem
   if(pd==='home'||pd==='pool'){if(has('yes'))return inviteRes(c,pd);return {r:pick(['Ah, tá bom então 🙂','Beleza, fica pra próxima!'],c),dA:0};}
   if(pd==='sad'){return {r:has('yes')?'Pode falar, tô te ouvindo 🫂':'Tudo bem, mas tô aqui se precisar',dA:2};}}
  if(c.pend==='sad'&&!L.length){c.pend=null;return {r:pick(['Entendi... vai dar tudo certo, sério','Conta comigo pro que precisar 🫂','Poxa... mas tô aqui, tá?'],c),dA:3};}
- if(!L.length){const g=I.q?['Hã? Não entendi a pergunta 😅','Como assim? Explica melhor kkk','Pergunta difícil essa 🤔 por quê?']:['Hmm, entendi','Sério? Conta mais!','Kkk','Pois é...','Ah é? Que massa','Faz sentido'];return {r:remotePrefix+pick(g,c),dA:1};}
+ if(!L.length){const g=I.q?['Hã? Não entendi a pergunta 😅','Como assim? Explica melhor kkk']:['Hmm, entendi','Sério? Conta mais!','Kkk','Pois é...','Ah é? Que massa','Faz sentido'];return {r:remotePrefix+pick(g,c),dA:1};}
  let n=0;
  for(const o of L){if(n>=2)break;const k=o.k;let used=1;
   switch(k){
@@ -6739,9 +6746,11 @@ function updGuest(q,dt){const p=S.p,c=q.c;
    if(!NAV)NAV=navBuild();const g=gate();q.x=g[0];q.z=g[1];q.st='walk';q.path=null;q.rp=0;H.notify('🔔 '+c.name+' chegou na sua casa!');bub(q,c.fem?pick(['Oii! Cheguei 😊','Cheguei! Que casa linda!'],c):pick(['Salve! Cheguei, mano 🤙','Que mansão, parceiro!'],c));}return;}
  if(q.st==='change'){q.t-=dt;if(q.t<=0){q.sw=!q.sw;q.st='walk';q.path=null;q.rp=0;q.toldCh=0;if(q.sw)bub(q,c.fem?'Pronto! 👙':'Pronto, bora! 🩳');}return;}
  if(q.kiss>0){q.kiss-=dt;return;}
+ if(q.ride){if(S.veh0===q.ride&&S.mode==='car'){const cc=H.vehCenter(q.ride);q.x=cc[0];q.z=cc[1];return;}const v=q.ride;q.ride=null;const dd=H.vehDims(v),cs=Math.cos(v.psi),sn=Math.sin(v.psi),sd=-(dd.hw+1.0),cc=H.vehCenter(v);const o=S.W.pushOut(cc[0]+sn*sd,cc[1]-cs*sd,.4,OW.CITY.PLATE,true);q.x=o.x;q.z=o.z;q.y=S.W.groundH(o.x,o.z);q.path=null;q.st='walk';q.inW=false;}
+ if(S.mode==='car'&&S.veh0&&!q.inW&&q.mode==='follow'&&!SOC.guests.some(o=>o.ride===S.veh0)){const cc=H.vehCenter(S.veh0);if(Math.hypot(cc[0]-q.x,cc[1]-q.z)<10){q.ride=S.veh0;H.notify('🚗 '+c.name+' entrou no carro com você');return;}}
  const g=goalFor(q);let moving=false,run=false;
  if(g&&g.trail){const dP=Math.hypot(p.x-q.x,p.z-q.z);
-  if(S.mode!=='foot'||dP>45){q.st='travel';q.t=Math.max(10,Math.min(50,(S.W.estate?Math.hypot(q.x-(S.W.estate.x0+37),q.z-(S.W.estate.z0+37)):200)/9));q.told=0;if(q.mode==='follow'&&q.kind)q.mode=q.kind==='pool'?'pool':'follow';const t=q.c.fem?'Vou de Uber e te encontro na tua casa! 🚗':'Vou de Uber, mano, te encontro na tua casa 🚗';pushMsg(c,'them',t);c.unread=(c.unread||0)+1;updBadge();H.notify('📱 '+c.name+': '+t);save();return;}
+  if(S.mode!=='foot'||dP>45){if(q.toldUber){q.st='travel';q.t=Math.max(q.t||0,10);return;}q.toldUber=1;q.st='travel';q.t=Math.max(10,Math.min(50,(S.W.estate?Math.hypot(q.x-(S.W.estate.x0+37),q.z-(S.W.estate.z0+37)):200)/9));q.told=0;if(q.mode==='follow'&&q.kind)q.mode=q.kind==='pool'?'pool':'follow';const t=q.c.fem?'Vou de Uber e te encontro na tua casa! 🚗':'Vou de Uber, mano, te encontro na tua casa 🚗';pushMsg(c,'them',t);c.unread=(c.unread||0)+1;updBadge();H.notify('📱 '+c.name+': '+t);save();return;}
   if(dP>1.8){const T2=SOC.trail;let k=-1,bd=1e9;for(let i=0;i<T2.length;i++){const d=Math.hypot(T2[i][0]-q.x,T2[i][1]-q.z);if(d<bd){bd=d;k=i;}}q.path=(bd<4?T2.slice(k+1):[]).filter(w=>Math.hypot(w[0]-p.x,w[1]-p.z)>1.4);if(!q.path.length&&dP>2.2)q.path=[[p.x-Math.cos(p.psi)*1.4,p.z-Math.sin(p.psi)*1.4]];run=dP>6;moveAlong(q,dt,run?3.4:1.45);moving=!!q.path.length;}}
  else if(g&&g.away){q.awayT=(q.awayT||0)+dt;const ax=q.x-p.x,az=q.z-p.z,al=Math.hypot(ax,az)||1;q.path=[[q.x+ax/al*3,q.z+az/al*3]];moveAlong(q,dt,1.4);moving=true;if(q.awayT>7){q.gone=1;H.notify('👋 '+c.name+' foi embora.');return;}}
  else if(g){const dP=Math.hypot(p.x-q.x,p.z-q.z);const atGoal=Math.hypot(g.pt[0]-q.x,g.pt[1]-q.z)<(g.stop||.35)||(g.near&&dP<g.near);
@@ -6767,7 +6776,10 @@ SOC.update=function(dt){if(!S)return;
   if(SOC.dbgFreeze){}else{const ang=Math.atan2(q.z-S.p.z,q.x-S.p.x);S.p.psi=ang;S.p.speed=0;const dd=K.dd;const tx=S.p.x+Math.cos(ang)*dd,tz=S.p.z+Math.sin(ang)*dd;q.x+=(tx-q.x)*Math.min(1,dt*6);q.z+=(tz-q.z)*Math.min(1,dt*6);q.psi=ang+Math.PI;}
   if(K.kiss&&e>.6&&!K.h){K.h=1;hearts(q);}if(K.t<=0){SOC.kiss=null;S.lockMove=0;q.kiss=0;}}
  // mensagens espontaneas
- SOC.tmsg=(SOC.tmsg==null?70:SOC.tmsg)-dt;if(SOC.tmsg<=0){SOC.tmsg=90+Math.random()*120;const L=Object.values(D().c).filter(c=>c.known&&c.aff>=15&&!guestOf(c));if(L.length){const c=rnd(L);let t;
+ SOC.tmsg=(SOC.tmsg==null?150:SOC.tmsg)-dt;if(SOC.tmsg<=0){SOC.tmsg=180+Math.random()*180;aiSpont();}
+ if(SOC.face&&SOC.face.pd&&SOC.open)SOC.face.pd.talk=2;
+ SOC.hudT=(SOC.hudT||0)-dt;if(SOC.hudT<=0){SOC.hudT=.5;hudUpd();}SOC.svT=(SOC.svT||0)-dt;if(SOC.svT<=0){SOC.svT=4;saveWorld();}
+ if(false){const L=Object.values(D().c).filter(c=>c.known&&c.aff>=15&&!guestOf(c));if(L.length){const c=rnd(L);let t;
   if(c.rel==='namorando')t=pick(['Saudade de você ❤️','Oi amor, tá fazendo o quê? 😘','Pensando em você 🥰'],c);else if(!c.fem)t=pick(['E aí, mano! Bora marcar um rolê?','Viu o jogo ontem? ⚽','Mano, vi um carro brabo hoje e lembrei de você kkk','Fala aí, sumido! 🤙'],c);
   else if(PP(c).id==='rom'&&c.aff>=55)t=pick(['Oi... tava pensando em você 😳','Oii, sumido 👀'],c);else t=pick(['Oi! Sumido 👀','Tudo bem por aí?','Bora sair qualquer dia?','Viu o trânsito hoje? Caos kkk'],c);
   pushMsg(c,'them',t);c.unread=(c.unread||0)+1;save();H.notify('📱 '+c.name+': '+t);if(OW.A&&OW.A.chime)OW.A.chime();updBadge();}}};
@@ -6788,7 +6800,7 @@ function hugPose(r,k,role,otherH,kiss){r.q.set(S.idleQ);r.hp[0]=S.idleHp[0];r.hp
  r.fk();r.finish();}
 SOC.ppose=function(rig){if(!SOC.kiss||S.mode!=='foot')return;const K=SOC.kiss,q=K.q;const oh=q.rig?headY(q.rig):1.55;hugPose(rig,K.k,'waist',oh,K.kiss);};
 /* ---------- desenhar convidados ---------- */
-SOC.draw=function(R,eye){if(!S||S.inside)return;for(const q of SOC.guests){if(q.st==='travel'||q.st==='change')continue;const d=Math.hypot(q.x-eye[0],q.z-eye[2]);if(d>90)continue;const ch=(S.people&&S.people[q.c.pc])||S.ch;if(!q.rig||q.rig.C!==ch)q.rig=new OW.Rig(ch);const r=q.rig,J=r.J;let M;
+SOC.draw=function(R,eye){if(!S||S.inside)return;for(const q of SOC.guests){if(q.st==='travel'||q.st==='change'||q.ride)continue;const d=Math.hypot(q.x-eye[0],q.z-eye[2]);if(d>90)continue;const ch=(S.people&&S.people[q.c.pc])||S.ch;if(!q.rig||q.rig.C!==ch)q.rig=new OW.Rig(ch);const r=q.rig,J=r.J;let M;
   if(SOC.kiss&&SOC.kiss.q===q){const K=SOC.kiss;hugPose(r,K.k,'neck',headY(S.rig),K.kiss);M=M4.mul(M4.T(q.x,q.y,q.z),M4.RY(-q.psi));}
   else if(q.inW&&q.deep){r.q.set(S.idleQ);r.hp[0]=S.idleHp[0];r.hp[1]=S.idleHp[1];r.hp[2]=S.idleHp[2];for(let i=0;i<J;i++)r.D[i]=null;const w=q.ph*6.28;
    if(q.moving){r.D[7]=OW.rotZ(-1.2+Math.sin(w)*1.6);r.D[11]=OW.rotZ(-1.2-Math.sin(w)*1.6);r.D[8]=OW.rotZ(-.25);r.D[12]=OW.rotZ(-.25);r.D[14]=OW.rotZ(Math.sin(w*2)*.35);r.D[18]=OW.rotZ(-Math.sin(w*2)*.35);r.D[15]=OW.rotZ(-.15);r.D[19]=OW.rotZ(-.15);}
@@ -6808,6 +6820,7 @@ function whereTxt(c,ctx){const st=stateOf(c),h=((S.hour||12)%24+24)%24,hr='Agora
  if(st==='with')return hr+' Você está NA CASA (mansão) dele, pessoalmente, do lado dele.';
  if(st==='changing')return hr+' Você está dentro da casa dele trocando de roupa pra piscina.';
  if(st==='coming')return hr+' Você está a caminho da casa dele.';
+ if(st==='ride')return hr+' Vocês estão JUNTOS dentro do carro dele, ele está dirigindo.';
  if(st==='walkwith')return hr+' Vocês estão andando JUNTOS pela rua, pessoalmente, indo pra casa (mansão) dele.';
  if(ctx==='face')return hr+' Vocês estão conversando PESSOALMENTE, frente a frente, na calçada de uma rua da cidade.';
  awayAct(c);return hr+' Vocês estão conversando pelo WhatsApp, cada um num lugar. Você está '+c.where+' ('+c.act.toLowerCase()+').';}
@@ -6821,17 +6834,17 @@ function sysPrompt(c,ctx){const p=PP(c),m=mood(c),dating=c.rel==='namorando',fem
  'PROIBIDO conteúdo sexual: se ele pedir ou falar algo sexual, recuse com firmeza e mude de assunto. Romance só de forma carinhosa (beijo, abraço). Não fale de drogas.',
  'AÇÕES: quando sua fala implicar uma ação real, coloque no FINAL a tag entre colchetes: [ACEITA_CASA] aceitou ir pra casa dele; [ACEITA_PISCINA] aceitou ir pra piscina; [SEGUIR] vai acompanhar/seguir ele agora; [ESPERAR] vai esperar onde está; [IR_EMBORA] vai embora; [ACEITA_NAMORO] aceitou namorar; [TERMINA] terminou o namoro; [BEIJO] dá um beijo nele agora (só se namoram e estão juntos pessoalmente); [ABRACO] abraça ele agora (só pessoalmente); [PASSA_NUMERO] passou seu número (só pessoalmente); [BLOQUEIA] bloqueou ele. SEMPRE termine com [AFETO:+N] ou [AFETO:-N] (N de 0 a 10) dizendo quanto a mensagem dele mudou sua afinidade.'].join('\n');}
 function aiHist(c){const L=(c.msgs||[]).slice(-10),out=[];for(const m of L){const role=m[0]==='me'?'user':'assistant';if(out.length&&out[out.length-1].role===role)out[out.length-1].content+='\n'+m[1];else out.push({role,content:m[1]});}while(out.length&&out[0].role==='assistant'&&out.length>8)out.shift();return out;}
-function aiRun(c,ctx){return AI.q=AI.q.catch(()=>{}).then(async()=>{const w=Math.max(0,AI.last+aiGap()-Date.now());if(w)await new Promise(r=>setTimeout(r,w));
-  const key=aiKey(),msgs=[{role:'system',content:sysPrompt(c,ctx)}].concat(aiHist(c));
+function aiRun(c,ctx,extra){AI.n=(AI.n||0)+1;return AI.q=AI.q.catch(()=>{}).then(async()=>{const w=Math.max(0,AI.last+aiGap()-Date.now());if(w)await new Promise(r=>setTimeout(r,w));
+  const key=aiKey(),msgs=[{role:'system',content:sysPrompt(c,ctx)}].concat(aiHist(c));if(extra)msgs.push({role:'system',content:extra});
   const url=key?'https://gen.pollinations.ai/v1/chat/completions':'https://text.pollinations.ai/openai';
   const body={model:key?'openai-fast':'openai',messages:msgs,temperature:.85,seed:(Math.random()*1e9)|0};if(!key){body.private=true;body.referrer='car3game';}
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);c.aiBusy=1;
   try{const r=await fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},key?{Authorization:'Bearer '+key}:{}),body:JSON.stringify(body),signal:ctl.signal});
    AI.last=Date.now();if(!r.ok){const ra=parseFloat(r.headers.get('Retry-After'))||0;if(ra)AI.last=Date.now()+ra*1000-aiGap();throw new Error('http '+r.status);}
    const raw=await r.text();let t=raw;try{const j=JSON.parse(raw);t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';}catch(e){}
-   AI.fails=0;return t;}
-  catch(e){AI.last=Date.now()-aiGap()+2500;AI.fails++;if(AI.fails>=3){AI.off=Date.now()+120000;AI.fails=0;}throw e;}
-  finally{clearTimeout(to);c.aiBusy=0;}});}
+   AI.fails=0;AI.ok=Date.now();AI.err='';return t;}
+  catch(e){const m=String(e&&e.message||e);AI.err=m;AI.errAt=Date.now();AI.last=/40[0-9]|429|50/.test(m)?Date.now():Date.now()-aiGap()+3000;AI.fails++;if(AI.fails>=5){AI.off=Date.now()+90000;AI.fails=0;}throw e;}
+  finally{clearTimeout(to);c.aiBusy=0;AI.n--;}});}
 const SEXW=/\b(sexo|transar|transa|pelad\w*|nua|tesao|gostos[oa]|safad\w*|excitad\w*|orgasm\w*|seios?|peitos?|bunda|penis|vagina|cama comigo|sem roupa)\b/;
 function aiParse(c,txt,ctx){let t=String(txt||'').replace(/\r/g,'');t=t.split(/\n\s*-{3,}|\n\s*\*\*(Sponsor|Ad)|\n\s*🌸/)[0];
  const acts=[];let dA=0;t=t.replace(/\[\s*([A-Z_]+)\s*(?::\s*([+-]?\d+))?\s*\]/g,(m,k,n)=>{if(k==='AFETO')dA=Math.max(-12,Math.min(8,parseInt(n)||0));else acts.push(k);return '';});
@@ -6856,7 +6869,7 @@ function askNPC(c,ctx,f){if(c.pendAsk)return;c.pendAsk=1;c.typing=1;const askAt=
  const done=res=>{c.pendAsk=0;c.typing=0;if(!res)res=reply(c,text,ctx);res.at=askAt;applyRes(c,res,ctx,f);refresh(c,ctx,f,1);
   const lm=c.msgs[c.msgs.length-1];if(lm&&lm[0]==='me'&&!c.blocked)askNPC(c,ctx,f);};
  if(ks.includes('forward')||ks.includes('insult')&&(c.ins||0)>=2||!aiUsable()){const r=reply(c,text,ctx);setTimeout(()=>done(r),Math.min(3000,700+r.r.length*30));return;}
- aiRun(c,ctx).then(t=>done(aiParse(c,t,ctx))).catch(()=>done(null));}
+ const tryAI=n=>aiRun(c,ctx).then(t=>{const r=aiParse(c,t,ctx);if(!r&&n<2)return tryAI(n+1);done(r);}).catch(()=>{if(n<2&&aiUsable())tryAI(n+1);else done(null);});tryAI(0);}
 function applyRes(c,res,ctx,f){addAff(c,res.dA||0);if(res.r){if(ctx==='phone'){pushMsg(c,'them',res.r,null,res.at);c.last=Date.now();if(!(ph&&ph.style.display!=='none'&&cur===c.id)){c.unread=(c.unread||0)+1;updBadge();if(OW.A&&OW.A.chime)OW.A.chime();}}else if(f){f.at=res.at;faceSay(f,res.r);}}
  let a=res.act;const q=guestOf(c);if(res.ai&&res.dA<=-6){c.ins=(c.ins||0)+1;if(c.ins>=3&&!a)a='block';}
  if(a==='block'){c.blocked=Date.now();addAff(c,-20);if(c.rel==='namorando')c.rel='conhecido';H.notify('🚫 '+c.name+' te bloqueou');if(q)q.mode='leave';if(ctx==='face'&&f){if(f.pd){f.pd.pause=0;f.pd.mad=5;}setTimeout(closeTalk,1800);}}
@@ -6874,9 +6887,9 @@ function inviteHere(c,pd,kind){if(guestOf(c))return;if(SOC.guests.length>=4)SOC.
  H.notify('🚶 '+c.name+' está indo com você'+(kind==='pool'?' pra piscina!':' pra sua casa!'));save();}
 /* ---------- conversa cara a cara ---------- */
 function nearPed(){const p=S.p;let best=null,bd=2.7;for(const pd of S.peds){if(pd.down>0||pd.mad>0||pd.hid)continue;const q=H.pedPos(pd);const dx=q[0]-p.x,dz=q[1]-p.z,d=Math.hypot(dx,dz);if(d>bd)continue;const front=Math.cos(Math.atan2(dz,dx)-p.psi);const sc=d-front*.6;if(!best||sc<best.sc)best={pd,sc};}return best&&best.pd;}
-function nearGuest(){const p=S.p;let b=null,bd=2.6;for(const q of SOC.guests){if(q.st==='travel'||q.st==='change')continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;b=q;}}return b;}
-SOC.label=function(){if(!S||S.mode!=='foot'||S.inside||SOC.open||SOC.kiss)return null;const q=nearGuest();if(q)return '💬 CONVERSAR COM '+q.c.name.toUpperCase();const pd=nearPed();if(pd){const c=SOC.personOf(pd);return '💬 CONVERSAR COM '+c.name.toUpperCase();}return null;};
-SOC.use=function(){const q=nearGuest();if(q){talk(q.c,q,null);return;}const pd=nearPed();if(pd){pd.pause=Math.max(pd.pause||0,14);pd.talk=14;talk(SOC.personOf(pd),null,pd);}};
+function nearGuest(){const p=S.p;let b=null,bd=2.6;for(const q of SOC.guests){if(q.st==='travel'||q.st==='change'||q.ride)continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;b=q;}}return b;}
+SOC.label=function(){if(!S||S.mode!=='foot'||S.inside||SOC.open||SOC.kiss||SOC.sleeping)return null;if(nearBed())return '😴 DORMIR';const q=nearGuest();if(q)return '💬 CONVERSAR COM '+q.c.name.toUpperCase();const pd=nearPed();if(pd){const c=SOC.personOf(pd);return '💬 CONVERSAR COM '+c.name.toUpperCase();}return null;};
+SOC.use=function(){if(nearBed()){sleep();return;}const q=nearGuest();if(q){talk(q.c,q,null);return;}const pd=nearPed();if(pd){pd.pause=Math.max(pd.pause||0,14);pd.talk=14;talk(SOC.personOf(pd),null,pd);}};
 let pan=null;function panel(){if(pan)return pan;pan=document.createElement('div');pan.style.cssText='position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(600px,94%);background:rgba(10,12,20,.95);border:2px solid #7a5cff;border-radius:16px;color:#fff;font:600 14px system-ui;padding:10px 12px;z-index:9;pointer-events:auto;display:none;box-sizing:border-box';
  ['pointerdown','touchstart','mousedown'].forEach(ev=>pan.addEventListener(ev,e=>e.stopPropagation()));S.root.appendChild(pan);return pan;}
 function faceSay(f,t){const c=f.c;if(f.guest)bub(f.guest,t);else if(f.pd){if(SOC.lb)SOC.lb.t=0;if(OW.P.sayAt){const b=OW.P.sayAt({pos:()=>{const q=H.pedPos(f.pd);return [q[0],q[1]];}},t,4.2,'#fff',2.05);SOC.lb=b;}}
@@ -6895,10 +6908,10 @@ function talk(c,guest,pd,again){const pn=panel();SOC.open=1;const p=PP(c);const 
  const B=[];if(!c.known&&!c.blocked)B.push(['📱 Pedir número','num']);if(guest&&!c.blocked){B.push(['🚶 Me segue','follow'],['✋ Espera aqui','wait'],['🏊 Piscina','pool']);if(c.fem&&c.rel==='namorando'&&!guest.inW)B.push(['💋 Beijar','kiss']);if(!guest.inW)B.push(['🤗 Abraçar','hug']);B.push(['👋 Pode ir embora','leave']);}
  const old=pn.querySelector('#owFin'),keep=old?old.value:'',foc=old&&document.activeElement===old;
  const log=(c.msgs||[]).filter(m=>m[2]==='f').slice(-5);
- pn.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font:800 15px system-ui">'+c.name+'</b><span style="color:#bfb3ff;font:600 12px system-ui">'+(c.blocked?'🚫 te bloqueou':(c.known||c.met?relName(c)+' • ':'')+T(p.nome,c)+' • '+T(mood(c)[0],c)+' '+mood(c)[1])+'</span><button data-x="1" style="margin-left:auto;background:none;border:0;color:#fff;font-size:20px">✕</button></div>'
+ pn.innerHTML='<div class="owHd" style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font:800 15px system-ui">'+c.name+'</b><span style="color:#bfb3ff;font:600 12px system-ui">'+(c.blocked?'🚫 te bloqueou':(c.known||c.met?relName(c)+' • ':'')+T(p.nome,c)+' • '+T(mood(c)[0],c)+' '+mood(c)[1])+'</span><button data-x="1" style="margin-left:auto;background:none;border:0;color:#fff;font-size:20px">✕</button></div>'
   +'<div id="owFlog" style="max-height:96px;overflow:auto;margin-bottom:6px;font:500 13px system-ui">'+log.map(([w,t])=>'<div style="margin:2px 0;color:'+(w==='me'?'#9ef0c9':'#fff')+'">'+(w==='me'?'Você: ':c.name+': ')+t.replace(/</g,'&lt;')+'</div>').join('')+(c.typing?'<div style="color:#bfb3ff;font-style:italic">'+c.name+' está pensando...</div>':'')+'</div>'
   +'<div style="display:flex;gap:6px;margin-bottom:6px"><input id="owFin" autocomplete="off" placeholder="Fala com '+c.name+'..." style="flex:1;min-width:0;padding:10px 12px;border-radius:20px;border:0;background:#2a2550;color:#fff;font:500 14px system-ui;outline:none"><button data-s="1" style="width:42px;height:42px;border-radius:50%;border:0;background:#7a5cff;color:#fff;font-size:17px">➤</button></div>'
-  +(B.length?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+B.map(o=>'<button data-k="'+o[1]+'" style="padding:7px 10px;border-radius:12px;border:2px solid #5b4bd6;background:#241d4a;color:#fff;font:700 12px system-ui">'+o[0]+'</button>').join('')+'</div>':'');
+  +(B.length?'<div class="owAct" style="display:flex;flex-wrap:wrap;gap:6px">'+B.map(o=>'<button data-k="'+o[1]+'" style="padding:7px 10px;border-radius:12px;border:2px solid #5b4bd6;background:#241d4a;color:#fff;font:700 12px system-ui">'+o[0]+'</button>').join('')+'</div>':'');
  pn.style.display='block';const lg=pn.querySelector('#owFlog');lg.scrollTop=lg.scrollHeight;
  pn.querySelector('[data-x]').onclick=closeTalk;
  const inp=pn.querySelector('#owFin');inp.value=keep;if(foc)inp.focus();['keydown','keyup','keypress'].forEach(ev=>inp.addEventListener(ev,e=>{e.stopPropagation();if(ev==='keydown'&&e.key==='Enter')sendF();}));
@@ -6910,28 +6923,29 @@ function talk(c,guest,pd,again){const pn=panel();SOC.open=1;const p=PP(c);const 
   if(k==='num'){doAct(f,'num');}else{const res=reply(c,k==='follow'?'me segue':k==='wait'?'me espera aqui':k==='pool'?'bora pra piscina':k==='leave'?'pode ir embora':k==='kiss'?'beijo':'abraco','face');if(k!=='kiss'&&k!=='hug')faceSay(f,res.r);doAct(f,res.act||k);}
   if(SOC.open)talk(c,guest,pd,1);});}
 /* ---------- celular ---------- */
-let ph=null,phBtn=null,cur=null,typing=0,cfg=0;
+let ph=null,phBtn=null,cur=null,typing=0,cfg=0,app='home';
 function updBadge(){if(!phBtn)return;const n=Object.values(D().c).reduce((s,c)=>s+(c.unread||0),0);phBtn.innerHTML='📱'+(n?'<span style="position:absolute;top:-4px;right:-4px;background:#ff3355;border-radius:10px;padding:1px 6px;font:800 11px system-ui">'+n+'</span>':'');}
 function phoneUI(){if(!ph){ph=document.createElement('div');ph.style.cssText='position:absolute;right:12px;top:8px;bottom:8px;width:min(340px,48%);background:#0b141a;border:3px solid #222;border-radius:24px;overflow:hidden;z-index:10;pointer-events:auto;display:none;flex-direction:column;font:500 14px system-ui;color:#e9edef;box-shadow:0 8px 30px rgba(0,0,0,.6)';['pointerdown','touchstart','mousedown'].forEach(ev=>ph.addEventListener(ev,e=>e.stopPropagation()));S.root.appendChild(ph);}
- ph.style.display='flex';const d=D();
+ ph.style.display='flex';const d=D();setTimeout(fitVV,0);
+ if(app!=='zap'&&!cfg){phoneApp(d);return;}
  if(cfg){const on=aiOn(),k=aiKey();
-  ph.innerHTML='<div style="background:#202c33;padding:12px 14px;display:flex;align-items:center;gap:10px"><button data-b="1" style="background:none;border:0;color:#fff;font-size:20px">←</button><b style="font-size:17px">🤖 IA das conversas</b></div><div style="flex:1;overflow:auto;padding:14px;line-height:1.45">'
+  ph.innerHTML='<div style="background:#202c33;padding:12px 14px;display:flex;align-items:center;gap:10px"><button data-b="1" style="background:none;border:0;color:#fff;font-size:20px">←</button><b style="font-size:17px">🤖 IA das conversas</b></div><div style="flex:1;overflow:auto;padding:14px;line-height:1.45">'+'<p style="color:#aebac1;font-size:12px;margin-top:0">Status: '+(AI.ok&&(!AI.errAt||AI.ok>AI.errAt)?'✅ funcionando (última resposta '+new Date(AI.ok).toLocaleTimeString('pt-BR').slice(0,5)+')':AI.err?'⚠️ erro: '+AI.err:'ainda não usada')+'</p>'
    +'<button data-t="1" style="width:100%;padding:12px;border-radius:12px;border:0;background:'+(on?'#00a884':'#5b2330')+';color:#fff;font:800 15px system-ui">'+(on?'✅ IA LIGADA':'⛔ IA DESLIGADA')+'</button>'
    +'<p style="color:#aebac1;font-size:13px">'+(k?'Usando sua chave: respostas rápidas.':'Sem chave: é grátis, mas a IA só responde <b>1 mensagem a cada 30 segundos</b>. Enquanto isso a pessoa fica "digitando...".')+'</p>'
    +'<p style="color:#aebac1;font-size:13px">Pra respostas rápidas: crie uma chave grátis <b>pk_...</b> no site <b>enter.pollinations.ai</b> e cole aqui:</p>'
    +'<input id="owKey" placeholder="pk_..." value="'+k.replace(/"/g,'')+'" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:0;background:#2a3942;color:#fff;font:500 14px system-ui;outline:none"><button data-k="1" style="margin-top:8px;width:100%;padding:10px;border-radius:12px;border:0;background:#2a3942;color:#fff;font:700 14px system-ui">Salvar chave</button>'
    +'<p style="color:#8696a0;font-size:12px">O que você escreve pras pessoas do jogo é enviado pro serviço de IA Pollinations pra gerar a resposta. Sem internet ou se a IA falhar, o jogo responde sozinho.</p></div>';
-  ph.querySelector('[data-b]').onclick=()=>{cfg=0;phoneUI();};ph.querySelector('[data-t]').onclick=()=>{try{localStorage.setItem('owAIoff',on?'1':'0');}catch(e){}AI.off=0;phoneUI();};
+  ph.querySelector('[data-b]').onclick=()=>{cfg=0;app='home';phoneUI();};ph.querySelector('[data-t]').onclick=()=>{try{localStorage.setItem('owAIoff',on?'1':'0');}catch(e){}AI.off=0;phoneUI();};
   const ki=ph.querySelector('#owKey');['keydown','keyup','keypress'].forEach(ev=>ki.addEventListener(ev,e=>e.stopPropagation()));
   ph.querySelector('[data-k]').onclick=()=>{const v=ki.value.trim();try{localStorage.setItem('owAIkey',v.startsWith('pk_')?v:'');}catch(e){}if(v&&!v.startsWith('pk_'))H.notify('Use só chave que começa com pk_');else H.notify(v?'🤖 Chave salva!':'Chave removida');AI.off=0;phoneUI();};return;}
  if(!cur){const L=Object.values(d.c).filter(c=>c.known).sort((a,b)=>(b.last||0)-(a.last||0));
-  let h='<div style="background:#202c33;padding:12px 14px;display:flex;align-items:center;justify-content:space-between"><b style="font-size:17px">💬 Mensagens</b><span><button data-cfg="1" style="background:none;border:0;color:#fff;font-size:19px;margin-right:6px">🤖</button><button data-x="1" style="background:none;border:0;color:#fff;font-size:20px">✕</button></span></div><div style="flex:1;overflow:auto">';
+  let h='<div style="background:#202c33;padding:12px 14px;display:flex;align-items:center;justify-content:space-between"><span><button data-home="1" style="background:none;border:0;color:#fff;font-size:20px;margin-right:6px">←</button><b style="font-size:17px">💬 WhatsApp</b></span><span><button data-x="1" style="background:none;border:0;color:#fff;font-size:20px">✕</button></span></div><div style="flex:1;overflow:auto">';
   if(!L.length)h+='<div style="padding:20px;color:#8696a0;text-align:center">Nenhum contato ainda.<br><br>Converse com qualquer pessoa na rua e peça o número dela! 📱</div>';
   for(const c of L){const pm=c.msgs.filter(m=>m[2]!=='f'),lm=pm.length?pm[pm.length-1][1]:'';const st=stateOf(c);const tag=c.blocked?' • 🚫':st==='walkwith'?' • 🚶 com você':st==='with'||st==='pool'?' • 🏠 na sua casa':st==='coming'?' • 🚗 a caminho':'';
    h+='<div data-c="'+c.id+'" style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid #1f2c33;cursor:pointer"><div style="width:40px;height:40px;border-radius:50%;background:'+(c.fem?'#c2185b':'#1565c0')+';display:flex;align-items:center;justify-content:center;font:800 17px system-ui;flex:0 0 auto">'+c.name[0]+'</div><div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:6px"><b>'+c.name+'</b><span style="font-size:11px;color:#8696a0;white-space:nowrap">'+relName(c)+tag+'</span></div><div style="color:#8696a0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(c.typing?'<i style="color:#25d366">digitando...</i>':lm.replace(/</g,'&lt;'))+'</div></div>'+(c.unread?'<span style="background:#25d366;color:#000;border-radius:10px;padding:1px 7px;font:800 12px system-ui">'+c.unread+'</span>':'')+'</div>';}
-  ph.innerHTML=h+'</div>';ph.querySelector('[data-x]').onclick=()=>{ph.style.display='none';SOC.open=0;};ph.querySelector('[data-cfg]').onclick=()=>{cfg=1;phoneUI();};ph.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>{cur=e.dataset.c;phoneUI();});return;}
+  ph.innerHTML=h+'</div>';ph.querySelector('[data-x]').onclick=()=>{ph.style.display='none';SOC.open=0;};ph.querySelector('[data-home]').onclick=()=>{app='home';phoneUI();};ph.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>{cur=e.dataset.c;phoneUI();});return;}
  const c=d.c[cur];c.unread=0;updBadge();const st=stateOf(c);
- let h='<div style="background:#202c33;padding:10px 12px;display:flex;align-items:center;gap:10px"><button data-b="1" style="background:none;border:0;color:#fff;font-size:20px">←</button><div style="width:34px;height:34px;border-radius:50%;background:'+(c.fem?'#c2185b':'#1565c0')+';display:flex;align-items:center;justify-content:center;font:800 15px system-ui">'+c.name[0]+'</div><div style="flex:1;min-width:0"><b>'+c.name+'</b><div style="font-size:11px;color:#8696a0">'+(c.typing?'<span style="color:#25d366">digitando...</span>':(st==='walkwith'?'andando com você':st==='with'||st==='pool'?'na sua casa':st==='coming'?'a caminho':'online')+' • '+relName(c))+'</div></div><button data-x="1" style="background:none;border:0;color:#fff;font-size:20px">✕</button></div>';
+ let h='<div class="owHd" style="background:#202c33;padding:10px 12px;display:flex;align-items:center;gap:10px"><button data-b="1" style="background:none;border:0;color:#fff;font-size:20px">←</button><div style="width:34px;height:34px;border-radius:50%;background:'+(c.fem?'#c2185b':'#1565c0')+';display:flex;align-items:center;justify-content:center;font:800 15px system-ui">'+c.name[0]+'</div><div style="flex:1;min-width:0"><b>'+c.name+'</b><div style="font-size:11px;color:#8696a0">'+(c.typing?'<span style="color:#25d366">digitando...</span>':(st==='walkwith'?'andando com você':st==='with'||st==='pool'?'na sua casa':st==='coming'?'a caminho':'online')+' • '+relName(c))+'</div></div><button data-x="1" style="background:none;border:0;color:#fff;font-size:20px">✕</button></div>';
  h+='<div id="owChat" style="flex:1;overflow:auto;padding:10px;background:#0b141a">';for(const m of c.msgs){if(m[2]==='f')continue;const me=m[0]==='me';h+='<div style="display:flex;justify-content:'+(me?'flex-end':'flex-start')+';margin:4px 0"><div style="max-width:80%;padding:7px 10px;border-radius:10px;background:'+(me?'#005c4b':'#202c33')+';font-size:14px;line-height:1.3">'+m[1].replace(/</g,'&lt;')+'</div></div>';}
  if(c.typing)h+='<div style="color:#8696a0;font-size:12px;padding:4px">'+c.name+' está digitando...</div>';h+='</div>';
  h+=c.blocked?'<div style="padding:14px;background:#202c33;color:#ff8a8a;font:600 13px system-ui;text-align:center">🚫 '+c.name+' te bloqueou. Só pedindo desculpa pessoalmente.</div>':'<div style="display:flex;gap:6px;padding:8px;background:#202c33"><input id="owIn" placeholder="Escreva uma mensagem" autocomplete="off" style="flex:1;min-width:0;padding:10px 12px;border-radius:20px;border:0;background:#2a3942;color:#fff;font:500 15px system-ui;outline:none"><button data-s="1" style="width:42px;height:42px;border-radius:50%;border:0;background:#00a884;color:#fff;font-size:17px">➤</button></div>';
@@ -6940,12 +6954,81 @@ function phoneUI(){if(!ph){ph=document.createElement('div');ph.style.cssText='po
  const inp=ph.querySelector('#owIn');if(!inp)return;inp.value=keep;if(foc)inp.focus();['keydown','keyup','keypress'].forEach(ev=>inp.addEventListener(ev,e=>{e.stopPropagation();if(ev==='keydown'&&e.key==='Enter')send(c,inp.value);}));
  ph.querySelector('[data-s]').onclick=()=>send(c,inp.value);}
 function send(c,t){t=(t||'').trim();if(!t||c.blocked)return;const inp=ph&&ph.querySelector('#owIn');if(inp)inp.value='';pushMsg(c,'me',t);c.last=Date.now();save();phoneUI();askNPC(c,'phone',null);}
+/* ---------- teclado do celular: tudo sobe pra cima dele ---------- */
+function fitVV(){const vv=window.visualViewport;if(!vv||!S||!S.root)return;const kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop),cmp=kb>60;
+ if(ph){ph.style.top=(vv.offsetTop+(cmp?2:8))+'px';ph.style.bottom=(kb+(cmp?2:8))+'px';ph.classList.toggle('owKb',cmp);}
+ if(pan){pan.style.bottom=(kb+(cmp?2:10))+'px';pan.classList.toggle('owKb',cmp);}}
+/* ---------- relogio e dinheiro na tela ---------- */
+let hud=null;function hhmm(){const h=((S.hour||0)%24+24)%24,H2=Math.floor(h),M=Math.floor((h-H2)*60);return (H2<10?'0':'')+H2+':'+(M<10?'0':'')+M;}
+function money(){return (SAVE.money||0).toLocaleString('pt-BR');}
+function hudUpd(){if(!hud)return;hud.innerHTML='💰 '+money()+' &nbsp; 🕐 '+hhmm();hud.style.display=S.inside?'none':'block';}
+/* ---------- dormir ---------- */
+function bedPt(){return estPt(65,39.5);}
+function nearBed(){const E=S.W&&S.W.estate;if(!E)return false;const b=bedPt();return Math.hypot(S.p.x-b[0],S.p.z-b[1])<2.4;}
+function sleep(){if(SOC.sleeping)return;SOC.sleeping=1;S.lockMove=1;const ov=document.createElement('div');ov.style.cssText='position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1.2s;z-index:12;display:flex;align-items:center;justify-content:center;color:#fff;font:700 20px system-ui;pointer-events:none';ov.textContent='😴 Zzz...';S.root.appendChild(ov);requestAnimationFrame(()=>ov.style.opacity=1);
+ const gf=SOC.guests.find(q=>q.c.fem&&q.c.rel==='namorando'&&q.st!=='travel'&&!q.ride&&inNav(q.x,q.z));
+ setTimeout(()=>{const h=S.hour,night=h>=18||h<6;S.hour=night?7:(h+3)%24;
+  for(const q of SOC.guests){if(q!==gf&&q.st!=='travel'){q.gone=1;}}
+  const b=estPt(65,37.4);S.p.x=b[0];S.p.z=b[1];S.p.psi=Math.PI/2;S.p.y=S.W.groundH(b[0],b[1]);S.p.speed=0;if(S.cam){S.cam.x=b[0];S.cam.z=b[1]-4;}
+  if(gf){gf.x=b[0]+1.1;gf.z=b[1]+.2;gf.y=S.p.y;gf.sw=false;gf.inW=false;gf.mode='follow';gf.path=null;gf.st='walk';}
+  ov.textContent=night?'☀️ Bom dia! '+hhmm():'Você tirou um cochilo • '+hhmm();
+  setTimeout(()=>{ov.style.opacity=0;S.lockMove=0;setTimeout(()=>{ov.remove();SOC.sleeping=0;},1300);if(gf)setTimeout(()=>bub(gf,night?'Bom dia, amor ❤️ dormiu bem?':'Que soninho bom kkk ❤️'),900);saveWorld();},1700);},1500);}
+/* ---------- salvar o mapa aberto ---------- */
+function saveWorld(){if(!S||!S.p||S.inside||SOC.sleeping||!S.W)return;const d=D(),v=S.veh0,vi=v&&!v.stolen&&!v.uber?S.veh.indexOf(v):-1;
+ d.w={x:S.p.x,z:S.p.z,psi:S.p.psi,hour:S.hour,vi,vx:v?v.x:0,vz:v?v.z:0,vpsi:v?v.psi:0,g:SOC.guests.filter(q=>!q.gone&&D().c[q.id]).map(q=>({id:q.id,kind:q.kind,mode:q.mode,tr:q.st==='travel',x:q.x,z:q.z,sw:q.sw,ride:!!q.ride})),at:Date.now()};save();}
+function loadWorld(){const d=D(),w=d.w;if(!w||!isFinite(w.x)||Date.now()-(w.at||0)>30*864e5)return;
+ try{if(isFinite(w.hour))S.hour=w.hour;
+  if(w.vi>=0&&S.veh[w.vi]){const v=S.veh[w.vi];v.x=w.vx;v.z=w.vz;v.psi=w.vpsi;H.enter(v);}
+  else{S.p.x=w.x;S.p.z=w.z;S.p.psi=w.psi||0;S.p.y=S.W.groundH(w.x,w.z);}
+  if(S.cam){S.cam.x=S.p.x;S.cam.z=S.p.z-5;S.cam.psi=S.p.psi;}
+  for(const g of (w.g||[])){const c=d.c[g.id];if(!c)continue;const q={id:c.id,c,kind:g.kind,mode:g.mode==='leave'?'follow':g.mode,st:g.tr?'travel':'walk',t:6,x:g.x,z:g.z,y:S.W.groundH(g.x,g.z),psi:0,ph:Math.random(),rig:null,path:null,rp:0,sw:!!g.sw,inW:false,say:15,idx:SOC.guests.length};if(g.ride&&S.veh0)q.ride=S.veh0;SOC.guests.push(q);if(q.sw)swimReq();}
+ }catch(e){}}
+/* ---------- Uber e trazer carro ---------- */
+function places(){const L=[{name:'🏠 Minha casa',pt:[S.W.spawn.x,S.W.spawn.z]}];for(const p of (S.W.places||[]))if(p.out)L.push({name:p.name.charAt(0)+p.name.slice(1).toLowerCase(),pt:p.out});return L;}
+function priceTo(pt){return Math.round(15+Math.hypot(pt[0]-S.p.x,pt[1]-S.p.z)/25);}
+function callUber(dst){if(S.mode!=='foot'||S.inside){H.notify('Saia do veículo pra chamar o Uber');return;}const price=priceTo(dst.pt);if((SAVE.money||0)<price){H.notify('Dinheiro insuficiente pra corrida');return;}
+ for(const v of S.veh.filter(v=>v.uber))S.veh.splice(S.veh.indexOf(v),1);
+ H.notify('🚕 Procurando motorista...');setTimeout(()=>{const p=S.p,a=p.psi+Math.PI/2;const o=S.W.pushOut(p.x+Math.cos(a)*4,p.z+Math.sin(a)*4,1.2,OW.CITY.PLATE,true);
+  const tid=OW.TRAFFIC[1]||OW.TRAFFIC[0];let def=null;try{def=CARS.find(c=>c.glb===tid);}catch(e){}const v=H.mkCar(S.R,{id:tid,def:def||{name:'Uber',tier:2},color:'#f2f2f2'},o.x,o.z,p.psi);v.uber={dst,price};S.veh.push(v);
+  H.notify('🚕 Seu Uber chegou! Chegue perto e entre. R$ '+price);if(OW.A&&OW.A.honk)OW.A.honk();},5000);}
+SOC.uberRide=function(v){const u=v.uber;if(!u)return;if((SAVE.money||0)<u.price){H.notify('Dinheiro insuficiente');return;}H.spend(u.price);S.lockMove=1;
+ const ov=document.createElement('div');ov.style.cssText='position:absolute;inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:12;display:flex;align-items:center;justify-content:center;color:#fff;font:700 19px system-ui;pointer-events:none';ov.textContent='🚕 Indo para '+u.dst.name.replace(/^\S+ /,'')+'...';S.root.appendChild(ov);requestAnimationFrame(()=>ov.style.opacity=1);
+ const go=SOC.guests.filter(q=>q.mode==='follow'&&q.st==='walk'&&!q.inW&&Math.hypot(q.x-S.p.x,q.z-S.p.z)<12);
+ setTimeout(()=>{const o=S.W.pushOut(u.dst.pt[0],u.dst.pt[1],.5,OW.CITY.PLATE,true);S.p.x=o.x;S.p.z=o.z;S.p.y=S.W.groundH(o.x,o.z);S.p.speed=0;if(S.cam){S.cam.x=o.x;S.cam.z=o.z-5;}
+  go.forEach((q,i)=>{q.x=o.x-1.2-i*.8;q.z=o.z-.8;q.y=S.p.y;q.path=null;q.ride=null;});SOC.trail=[];S.veh.splice(S.veh.indexOf(v),1);
+  setTimeout(()=>{ov.style.opacity=0;S.lockMove=0;setTimeout(()=>ov.remove(),1000);H.notify('🚕 Você chegou! -R$ '+u.price);saveWorld();},1400);},1400);};
+function bringCar(v){if(S.mode!=='foot'||S.inside){H.notify('Saia do veículo primeiro');return;}const p=S.p,a=p.psi-Math.PI/2;const o=S.W.pushOut(p.x+Math.cos(a)*4,p.z+Math.sin(a)*4,1.3,OW.CITY.PLATE,true);v.x=o.x;v.z=o.z;v.psi=p.psi;v.v=v.vx=v.vz=v.vl=0;v.y=0;H.notify('🚗 Seu veículo foi entregue do seu lado!');}
+/* mensagem espontanea feita pela IA */
+function aiSpont(){if(!aiUsable()||AI.n>0)return;const L=Object.values(D().c).filter(c=>c.known&&c.aff>=15&&!guestOf(c)&&!c.blocked&&!c.pendAsk&&!(ph&&ph.style.display!=='none'&&cur===c.id));if(!L.length)return;const c=rnd(L);
+ c.pendAsk=1;aiRun(c,'phone','Agora VOCÊ vai mandar uma mensagem pra ele no WhatsApp puxando assunto, de forma natural, combinando com a conversa anterior de vocês e com o que você está fazendo agora. Não repita assuntos que já falaram. Só a mensagem, curta, sem tags de ação.').then(t=>{c.pendAsk=0;const r=aiParse(c,t,'phone');if(!r||!r.r)return;pushMsg(c,'them',r.r);c.unread=(c.unread||0)+1;c.last=Date.now();save();H.notify('📱 '+c.name+': '+r.r.slice(0,60));if(OW.A&&OW.A.chime)OW.A.chime();updBadge();if(ph&&ph.style.display!=='none'&&!cur)phoneUI();}).catch(()=>{c.pendAsk=0;});}
+/* ---------- tela inicial do celular e apps ---------- */
+function phoneApp(d){const unread=Object.values(d.c).reduce((s,c)=>s+(c.unread||0),0);
+ const top='<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px 4px;color:#cfd8dc;font:700 13px system-ui"><span>🕐 '+hhmm()+'</span><span>💰 '+money()+'</span><button data-x="1" style="background:none;border:0;color:#fff;font-size:19px">✕</button></div>';
+ const back=t=>'<div style="background:#1b2329;padding:10px 12px;display:flex;align-items:center;gap:10px"><button data-home="1" style="background:none;border:0;color:#fff;font-size:20px">←</button><b style="font-size:17px">'+t+'</b></div>';
+ let h='';
+ if(app==='home'){const ic=(id,e,n,bg,b)=>'<button data-app="'+id+'" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;color:#fff;font:600 12px system-ui"><span style="width:56px;height:56px;border-radius:16px;background:'+bg+';display:flex;align-items:center;justify-content:center;font-size:28px">'+e+'</span>'+n+(b?'<span style="position:absolute;top:-4px;right:2px;background:#ff3355;border-radius:10px;padding:1px 6px;font:800 11px system-ui">'+b+'</span>':'')+'</button>';
+  h=top+'<div style="flex:1;overflow:auto;padding:14px 10px;background:linear-gradient(160deg,#1d2b64,#0b141a)"><div style="text-align:center;color:#fff;font:800 34px system-ui;margin:4px 0 14px">'+hhmm()+'</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 4px">'
+   +ic('zap','💬','WhatsApp','#25d366',unread)+ic('uber','🚕','Uber','#111')+ic('bank','🏦','Banco','#5b2bb5')+ic('ia','🤖','IA','#00796b')+'</div></div>';}
+ else if(app==='uber'){const P=places(),V=S.veh.filter(v=>!v.stolen&&!v.uber);
+  h=back('🚕 Uber')+'<div style="flex:1;overflow:auto;padding:10px 12px;font:500 14px system-ui">'
+   +'<div style="color:#8696a0;font-size:12px;margin:2px 0 6px">PEDIR CORRIDA (você tem R$ '+money()+')</div>'+P.map((p,i)=>'<button data-go="'+i+'" style="width:100%;display:flex;justify-content:space-between;padding:10px 12px;margin-bottom:6px;border-radius:12px;border:0;background:#202c33;color:#fff;font:600 14px system-ui"><span>'+p.name+'</span><span style="color:#25d366">R$ '+priceTo(p.pt)+'</span></button>').join('')
+   +'<div style="color:#8696a0;font-size:12px;margin:12px 0 6px">TRAZER MEU VEÍCULO ATÉ AQUI (grátis)</div>'+V.map(v=>'<button data-car="'+S.veh.indexOf(v)+'" style="width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:12px;border:0;background:#202c33;color:#fff;font:600 14px system-ui">'+(v.kind==='car'?'🚗 '+((v.cfg.def&&v.cfg.def.name)||'Carro'):'🏍️ '+(OW.BIKENAMES&&OW.BIKENAMES[v.id]||'Moto'))+'</button>').join('')+'</div>';}
+ else if(app==='bank'){h=back('🏦 Banco')+'<div style="flex:1;overflow:auto;padding:16px;font:500 14px system-ui"><div style="background:#5b2bb5;border-radius:16px;padding:16px;color:#fff"><div style="font-size:12px;opacity:.8">Saldo disponível</div><div style="font:800 30px system-ui;margin-top:4px">💰 '+money()+'</div></div><p style="color:#aebac1;font-size:13px;line-height:1.4">Esse é o mesmo dinheiro do jogo todo. Ganhe mais fazendo entregas e corridas.</p>'+(S.earned?'<p style="color:#25d366">Ganho nesta partida: +'+S.earned.toLocaleString('pt-BR')+'</p>':'')+'</div>';}
+ else if(app==='ia'){cfg=1;app='zap';phoneUI();return;}
+ ph.innerHTML=h;const x=ph.querySelector('[data-x]');if(x)x.onclick=()=>{ph.style.display='none';SOC.open=0;};const hm=ph.querySelector('[data-home]');if(hm)hm.onclick=()=>{app='home';phoneUI();};
+ ph.querySelectorAll('[data-app]').forEach(b=>b.onclick=()=>{app=b.dataset.app;cur=null;phoneUI();});
+ ph.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const p=places()[+b.dataset.go];ph.style.display='none';SOC.open=0;callUber(p);});
+ ph.querySelectorAll('[data-car]').forEach(b=>b.onclick=()=>{const v=S.veh[+b.dataset.car];ph.style.display='none';SOC.open=0;if(v)bringCar(v);});}
 SOC.addClub=function(){const d=D();if(d.c.club)return;const pc=(S.people||[]).findIndex(c=>c.name==='fashion');d.c.club={id:'club',name:'Bianca',fem:true,pc:pc>=0?pc:0,pers:3,aff:30,rel:'conhecido',msgs:[['them','Oi, é a Bianca da balada 💃 Obrigada pelo drink!']],known:true,met:1,nameSaid:1,last:Date.now(),unread:1};save();updBadge();H.notify('📱 Bianca te passou o número dela!');};
-SOC.init=function(sv){S=sv;H=OW.H;SOC.guests=[];SOC.open=0;SOC.kiss=null;SOC.face=null;cur=null;typing=0;ph=null;pan=null;NAV=null;SOC.tmp={};const d=D();d.day=(d.day||0)+1;
+SOC.init=function(sv){S=sv;H=OW.H;SOC.guests=[];SOC.open=0;SOC.kiss=null;SOC.face=null;cur=null;typing=0;ph=null;pan=null;NAV=null;SOC.tmp={};SOC.trail=[];SOC.sleeping=0;app='home';cfg=0;const d=D();d.day=(d.day||0)+1;
  for(const id in d.c){const c=d.c[id];if(c.pc!=null&&S.people&&S.people[c.pc]&&id!=='club')c.fem=femOf(c.pc);c.pend=null;c.lastIn=null;}
- buildNames();save();setTimeout(swimReq,15000);
- phBtn=document.createElement('button');phBtn.style.cssText='position:absolute;left:12px;top:calc(40% + 64px);width:52px;height:52px;border-radius:14px;border:2px solid #25d366;background:#0b141a;color:#fff;font-size:24px;z-index:6;pointer-events:auto';phBtn.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();cur=null;SOC.open=1;phoneUI();});S.root.appendChild(phBtn);updBadge();};
-SOC._reply=reply;SOC._intents=intents;SOC._nav=()=>NAV;SOC._navFind=navFind;SOC._invite=invite;SOC._swimSet=swimSet;SOC._names=()=>NMAP;SOC._doAct=doAct;
+ buildNames();loadWorld();save();setTimeout(swimReq,15000);
+ if(!document.getElementById('owKbCss')){const st=document.createElement('style');st.id='owKbCss';st.textContent='.owKb .owHd{display:none!important}.owKb .owAct{display:none!important}.owKb #owFlog{max-height:54px!important}';document.head.appendChild(st);}
+ if(window.visualViewport&&!SOC.vvb){SOC.vvb=1;visualViewport.addEventListener('resize',()=>fitVV());visualViewport.addEventListener('scroll',()=>fitVV());}
+ if(!SOC.phb){SOC.phb=1;window.addEventListener('pagehide',()=>saveWorld());document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorld();});}
+ hud=document.createElement('div');hud.style.cssText='position:absolute;left:12px;top:74px;background:rgba(0,0,0,.45);border-radius:12px;padding:5px 11px;color:#fff;font:700 14px system-ui;z-index:6;pointer-events:none';S.root.appendChild(hud);hudUpd();
+ phBtn=document.createElement('button');phBtn.style.cssText='position:absolute;left:12px;top:calc(40% + 64px);width:52px;height:52px;border-radius:14px;border:2px solid #25d366;background:#0b141a;color:#fff;font-size:24px;z-index:6;pointer-events:auto';phBtn.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();cur=null;cfg=0;app='home';SOC.open=1;phoneUI();});S.root.appendChild(phBtn);updBadge();};
+SOC._fit=fitVV;SOC._save=saveWorld;SOC._sleep=sleep;SOC._uber=callUber;SOC._places=places;SOC._reply=reply;SOC._intents=intents;SOC._nav=()=>NAV;SOC._navFind=navFind;SOC._invite=invite;SOC._swimSet=swimSet;SOC._names=()=>NMAP;SOC._doAct=doAct;
 })();
 /* ===== MAPA ABERTO: botao no menu ===== */
 ACT.openworld=()=>{if(window.OW&&OW.start)OW.start();};
