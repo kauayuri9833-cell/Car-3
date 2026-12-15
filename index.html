@@ -4304,7 +4304,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v119',GAMEV='1.1.1';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v120',GAMEV='1.1.1';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
@@ -6554,7 +6554,7 @@ function doingLine(c){const st=stateOf(c);
  if(st==='coming')return pick(['Tô a caminho, já já chego!','No caminho pra tua casa 🚗','Quase chegando aí!'],c);
  if(st==='face')return pick(['Tô aqui conversando contigo, ué kkk','Tava andando por aqui e você me parou kkk'],c);
  awayAct(c);return c.act;}
-function whereLine(c){const st=stateOf(c);if(st==='pool')return 'Na tua piscina, ué kkk 🏊';if(st==='with')return c.live?(together(c)?'Aqui em casa contigo ❤️':'Tô aqui em casa te esperando ❤️'):'Aqui na tua casa, do teu lado kkk';{const lo=locOf(c);if(st==='face'&&lo==='piscina')return 'Aqui na beira da tua piscina, tomando sol ☀️';if(st==='face'&&lo==='balada')return 'Aqui na balada, ué kkk 💃';}if(st==='changing')return 'Aqui dentro da tua casa, me trocando';if(st==='coming')return 'No caminho, já chego!';if(st==='face')return 'Aqui na tua frente kkk';awayAct(c);return 'Tô '+c.where+' 🙂';}
+function whereLine(c){const st=stateOf(c);if(st==='pool')return 'Na tua piscina, ué kkk 🏊';if(st==='ride')return pick(['Aqui no carro contigo, ué kkk 🚗','Do teu lado no carro, bobo kkk'],c);if(st==='coming')return 'Tô a caminho da tua casa!';if(st==='walkwith')return 'Aqui do teu lado, andando contigo kkk';if(st==='with')return c.live?(together(c)?'Aqui em casa contigo ❤️':'Tô aqui em casa te esperando ❤️'):'Aqui na tua casa, do teu lado kkk';{const lo=locOf(c);if(st==='face'&&lo==='piscina')return 'Aqui na beira da tua piscina, tomando sol ☀️';if(st==='face'&&lo==='balada')return 'Aqui na balada, ué kkk 💃';}if(st==='changing')return 'Aqui dentro da tua casa, me trocando';if(st==='coming')return 'No caminho, já chego!';if(st==='face')return 'Aqui na tua frente kkk';awayAct(c);return 'Tô '+c.where+' 🙂';}
 function feelLine(c){const st=stateOf(c),m=mood(c);
  if(st==='pool')return pick([T('Tô ótim{o}! Essa água tá perfeita 😄',c),'Melhor impossível, olha essa piscina kkk'],c);
  if(st==='with'&&c.live)return pick([c.rel==='namorando'?'Tô bem, amor! Com saudade de você ❤️':'Tô bem! Tudo tranquilo aqui em casa 😊','Tudo ótimo aqui em casa 🥰'],c);
@@ -6630,6 +6630,7 @@ const IN=[
  ['bye',/\b(tchau|falou|^ fui $|ate mais|ate logo|ate amanha|beijos|xau|boa noite)\b/],
  ['yes',/^ (sim|claro|bora|pode ser|ok|beleza|com certeza|uhum|aham|isso|quero|vamos|fechou|demorou|vamo|bora sim|sim claro) \??\s?$/],
  ['no',/^ (nao|nunca|nem|negativo|deixa|depois|agora nao|nao quero) \??\s?$/],
+ ['incar',/\b((ta|esta|voce ta|vc ta) (dentro do|no) (meu )?carro|dentro do (meu )?carro)\b/],
  ['t_car',/\b(carro|moto|corrida|arrancada|nitro|drift|racha|lamborghini|ferrari|motor|turbo)\b/],
  ['t_foot',/\b(futebol|flamengo|corinthians|palmeiras|sao paulo|vasco|gremio|fortaleza|ceara|bola)\b/],
  ['t_music',/\b(musica|funk|pagode|sertanejo|rock|rap|trap|forro|piseiro)\b/],
@@ -6642,11 +6643,39 @@ const IN=[
 function intents(raw){const t=norm(raw),out=[];for(const [k,r] of IN){const m=t.match(r);if(m)out.push({k,i:m.index,m});}const L0=out;
  // limpar conflitos
  const has=k=>out.some(o=>o.k===k),del=k=>{const i=out.findIndex(o=>o.k===k);if(i>=0)out.splice(i,1);};
- if(has('doing'))del('where');if(has('live'))del('where');if(has('carbad')){del('t_car');del('goodnews');}if(has('opinion')&&L0.some(o=>o.k[0]==='t'&&o.k[1]==='_'))del('opinion');if(has('movein')){del('home');del('follow');del('pool');}if(has('swimwear'))del('pool');if(has('cheat')){del('seen');del('kiss');del('date');}if(has('baby')){del('plans');del('sleep');del('bedtog');}if(has('bedtog')){del('sleep');del('follow');}if(has('bathtog')){del('pool');del('sleep');}if(has('lap')){del('tv');del('sleep');del('bedtog');}if(has('forward')){del('sleep');del('swimwear');}if(has('seen')){del('date');del('where');}if(has('myname'))del('name');if(has('said'))del('why');if(has('pool')){del('home');del('t_water');}if(has('date')){del('single');}if(has('love'))del('likeyou');if(has('leave'))del('bye');
+ if(has('doing'))del('where');if(has('live'))del('where');if(has('carbad')){del('t_car');del('goodnews');}if(has('opinion')&&L0.some(o=>o.k[0]==='t'&&o.k[1]==='_'))del('opinion');if(has('movein')){del('home');del('follow');del('pool');}if(has('swimwear'))del('pool');if(has('incar')){del('t_car');del('where');}if(has('cheat')){del('seen');del('kiss');del('date');}if(has('baby')){del('plans');del('sleep');del('bedtog');}if(has('bedtog')){del('sleep');del('follow');}if(has('bathtog')){del('pool');del('sleep');}if(has('lap')){del('tv');del('sleep');del('bedtog');}if(has('forward')){del('sleep');del('swimwear');}if(has('seen')){del('date');del('where');}if(has('myname'))del('name');if(has('said'))del('why');if(has('pool')){del('home');del('t_water');}if(has('date')){del('single');}if(has('love'))del('likeyou');if(has('leave'))del('bye');
  if(has('likes')&&(has('likeyou')||has('love')))del('likes');if(has('how'))del('good');if(has('kiss')&&has('bye'))del('kiss');
  if(has('number')){del('t_money');}if(has('badnews')){del('t_work');del('sad');del('t_car');}
  out.sort((a,b)=>a.i-b.i);return {t,q:/\?/.test(raw)||/^ (como|onde|qual|quem|quando|por que|o que|voce|quantos|cade)\b/.test(t),L:out};}
 const JOKES=['Por que o livro de matemática ficou triste? Porque tinha muitos problemas 😂','O que o pato disse pra pata? Vem quá! 🦆 kkkk','Por que a plantinha não foi atendida no hospital? Porque lá só tinha médico de plantão 🌱😂','Qual é o contrário de volátil? Vem cá, sobrinho kkkk','Sabe por que o pinheiro não se perde? Porque tem uma pinha 😂'];
+/* ---------- humor que dura (raiva/carinho) e memoria de cada pessoa ---------- */
+function dayTag(){return 'dia '+(D().day||1)+' '+String(Math.floor(((S.hour||12)%24+24)%24)).padStart(2,'0')+'h';}
+function memAdd(c,t){c.mem=c.mem||[];c.mem.push(dayTag()+': '+t);if(c.mem.length>8)c.mem.shift();}
+function angry(c,v,why){c.ang=Math.min(100,(c.ang||0)+v);addAff(c,-Math.round(v/3));if(why){c.angWhy=why;c.angNew=why;memAdd(c,why);}c.hurt=1;}
+function calm(c,v){const was=c.ang||0;c.ang=Math.max(0,was-v);return was>=15&&c.ang<15;}
+function angLvl(c){const a=c.ang||0;return a>=60?2:a>=15?1:0;}
+SOC.angry=angry;SOC.calm=calm;
+/* o que o jogador escreveu mexe no humor, use IA ou nao */
+function moodFx(c,text){const I=intents(text);const ks=I.L.map(o=>o.k),has=k=>ks.includes(k);const dating=c.rel==='namorando';const t=I.t;
+ if(has('cheat')&&dating)angry(c,30,'ele contou que tem outra(s) namorada(s)');
+ if(/ namorando (voces|as|elas|outra|outras|mais|tres|duas|3|2) /.test(t)&&dating&&!has('cheat'))angry(c,30,'ele contou que namora outras');
+ if(/ (preso|prisao|cadeia|roub\w*|assalt\w*|mat(ar|ei|ou)|bandido|crime|tiroteio|atirei|fugi da policia|policia (atras|me pegou|me prendeu)|traficar|trafico) /.test(t)){c.crime=1;if(dating)angry(c,30,'ele falou de crime/polícia ('+text.slice(0,40)+')');else addAff(c,-3);}
+ if(has('sorry')){if(calm(c,12))c.softNow=1;}
+ if(has('love')||has('looks')||has('kiss'))calm(c,4);}
+SOC.moodFx=moodFx;
+/* resposta quando ela esta brava (antes das outras) */
+function angryReply(c,I,ctx){const lv=angLvl(c);if(!lv)return null;const has=k=>I.L.some(o=>o.k===k),why=c.angWhy?(' ('+c.angWhy.replace(/^ele /,'você ')+')'):'';
+ if(c.angNew){const w=c.angNew;c.angNew=null;if(/crime|pol/.test(w))return pick(['Preso?! Você tá doido?? 😭 Para com isso, eu não quero te perder!','Que história é essa de polícia?! 😢 Me promete que vai parar com isso!'],c);
+  if(/outra|namora/.test(w))return pick(['Como é que é?! Namorando outras?? 😡','Ah, então é assim? Eu não sou a única? 😤 Some daqui!','Sério que você teve coragem de me falar isso? 😠'],c);}
+ if(c.softNow){c.softNow=0;return pick(['Hmm... tá bom, mas não faz mais isso, viu? 🙄','Tá desculpado... mas ainda tô de olho em você 😒'],c);}
+ if(has('sorry'))return lv===2?pick(['Desculpa não resolve tudo não 😤','Pedir desculpa é fácil, né?'],c):pick(['Hmm... tô pensando se te desculpo 😒','Tá, tá... vem cá me dar um beijo que eu penso 🙄'],c);
+ if(has('love')||has('looks')||has('kiss'))return lv===2?pick(['Não adianta me elogiar agora 😠','Sai, ainda tô brava com você'],c):pick(['Hmm... continua que tá funcionando 🙄','Para... eu ainda tô chateada 😒'],c);
+ if(c.crime&&/crime|policia/.test(c.angWhy||''))return pick(['Eu não quero você nessa vida, para com isso! 😭','Tô com medo de te perderem, amor... larga isso 😢'],c);
+ return lv===2?pick(['Não quero falar contigo agora 😠','Me deixa quieta'+why,'Você sabe muito bem o que fez 😤'],c):pick(['Ainda tô chateada contigo'+why+' 😒','Hmm. Que foi?','Fala logo, tô meio sem paciência contigo'],c);}
+/* alguem viu: ciume das outras namoradas por perto */
+function seenWith(q,what){for(const o of SOC.guests){if(o===q||!o.c.fem||o.c.rel!=='namorando'||o.st==='travel')continue;const d=Math.hypot(o.x-q.x,o.z-q.z);const home=inNav(o.x,o.z)&&inNav(q.x,q.z);if(d>16&&!(what==='bed'&&home))continue;
+  angry(o.c,what==='kiss'?40:what==='bed'?45:25,(what==='kiss'?'te viu beijando a ':what==='bed'?'te viu deitando com a ':'te viu abraçando a ')+q.c.name);
+  setTimeout(()=>bub(o,pick(what==='bed'?['Sério que você vai deitar com ela?! 😡','Na minha casa, com outra?? 😤']:['Que isso?! Tá beijando outra na minha frente?? 😡','Eu tô vendo, viu?! 😤 Quem é essa?','Ah, que lindo... e eu aqui, né? 😒'],o.c)),600);}}
 /* ---------- resposta local quando nao achou intencao (nunca frase generica vazia) ---------- */
 function locOf(c){const f=SOC.face&&SOC.face.c===c?SOC.face:null;if(f&&f.loc)return f.loc;const st=stateOf(c);if(st==='pool')return 'piscina';if(st==='with')return 'casa';if(st==='ride')return 'carro';if(st==='face'||st==='walkwith')return 'rua';return 'longe';}
 const STOPW=new Set('voce voces eu que nao sim com para pra pro por uma umas uns um mas mais muito muita isso esse essa este esta aqui ali la ta to tava estou estava tem tenho ter foi ser sou era vai vou ja ainda tambem como quando onde porque qual quais quem tudo nada bem mal entao ai ne meu minha seu sua dele dela nos gente sei acho fazer faz fiz hoje agora depois sempre nunca coisa coisas cara mano mina tipo assim sabe quer queria vamos bora pode ainda tudo conhece conheco gosta gosto acha achou falar falou disse viu vem fica ficar tenho temos sobre comigo contigo pensando pensei estava estou'.split(' '));
@@ -6682,6 +6711,7 @@ function reply(c,raw,ctx){const I=intents(raw),L=I.L,p=PP(c),m=mood(c),fem=c.fem
  const R=[];let dA=0,act=null,pend=null;const say=(s,a)=>{R.push(T(s,c));if(a)dA+=a;};
  const nk=norm(raw);if(c.lastIn&&c.lastIn===nk&&nk.length>3){c.lastIn=nk;return {r:pick(['Você já falou isso kkk','Tá repetindo, hein 😂','Kkk eu ouvi da primeira vez'],c),dA:0};}c.lastIn=nk;
  const ks=L.map(o=>o.k),has=k=>ks.includes(k);
+ {const ar=angryReply(c,I,ctx);if(ar&&!has('insult')&&!has('block'))return {r:ar,dA:0};}
  const remotePrefix=(ctx==='phone'&&tg&&!c.saidSide&&!/insult|forward|sad|badnews/.test(L.map(o=>o.k).join()))?(c.saidSide=1,'Kkk tô do teu lado e você me manda mensagem? 😂 '):'';
  // pendencias (resposta a pergunta da pessoa)
  if(c.pend&&(has('yes')||has('no'))&&L.length===1){const pd=c.pend;c.pend=null;
@@ -6717,6 +6747,7 @@ function reply(c,raw,ctx){const I=intents(raw),L=I.L,p=PP(c),m=mood(c),fem=c.fem
    if(dating||c.aff>=60){act='movein';say(pick(['Sério?? Eu topo! Vou entrar agora 🥰','Aiii, sim! Me mostra a casa por dentro ❤️','Achei que você nunca ia pedir! Tô indo pra dentro 😍'],c),6);}
    else if(c.aff>=40)say(pick(['Hmm... calma kkk, deixa a gente se conhecer mais primeiro 😳','Morar junto já? Me conquista mais um pouquinho 😏'],c));
    else say('Kkkk tá doido? Mal te conheço 😅',-2);n=9;break;
+  case 'incar':say(st==='ride'?pick(['Tô sim, aqui do teu lado kkk 🚗','Claro, tô aqui contigo no carro, ué'],c):pick(['Não, tô '+(awayAct(c).where||'longe')+' agora','Não tô não kkk, tô '+(awayAct(c).where||'longe')],c));n=9;break;
   case 'baby':c.topic='baby';if(dating)say(pick(['Um bebê nosso? 🥺 Ai amor, eu sonho com isso','Imagina um nenenzinho com a tua cara kkk 🥰','Quero sim, amor... mas primeiro bora curtir muito a gente ❤️'],c),3);else if(fem)say(pick(['Filho?? Kkk a gente nem namora 😳','Calma, primeiro me conquista kkk'],c));else say('Kkk tá doido, mano?');n=9;break;
   case 'vague':if(c.topic==='baby'&&dating)say(pick(['Ué, ter um bebê nosso, amor 🥰 um dia a gente tem','Tô falando do nosso futuro, bobo ❤️'],c));else{const lt=(c.msgs||[]).filter(m=>m[0]==='them');const ly=lt.length?lt[lt.length-1][1]:'';say(ly?pick(['Desculpa, falei sem pensar kkk 😅 do que você tava falando mesmo?','Me perdi na conversa kkk, fala de novo?'],c):'Oi? Fala de novo kkk');}n=9;break;
   case 'cheat':if(dating){say(pick(['O QUÊ? Que mulher é essa te beijando?? 😡','Sério que você tá me falando isso? Tô muito chateada 😤','Então tinha outra aqui?! Nem fala comigo agora 😠'],c),-12);}else say(pick(['Kkk e eu com isso? Problema seu 😅','Hmm... não é da minha conta kkk'],c));n=9;break;
@@ -6971,6 +7002,9 @@ function whereTxt(c,ctx){const st=stateOf(c),h=((S.hour||12)%24+24)%24,hr='Agora
  awayAct(c);return hr+' Vocês estão conversando pelo WhatsApp, cada um num lugar. Você está '+c.where+' ('+c.act.toLowerCase()+').';}
 function sysPrompt(c,ctx){const p=PP(c),m=mood(c),dating=c.rel==='namorando',fem=c.fem;
  return ['Você é '+c.name+', '+(fem?'uma mulher':'um homem')+' de '+age(c)+' anos que mora numa cidade grande do Brasil. '+job(c)+'. Personalidade: '+T(p.nome,c)+'. Humor de hoje: '+T(m[0],c)+'.',
+ (angLvl(c)?'HUMOR AGORA: você está '+(angLvl(c)===2?'MUITO BRAVA':'chateada')+' com ele'+(c.angWhy?' porque '+c.angWhy:'')+'. Continue brava (respostas curtas, secas) até ele pedir desculpa com carinho e te beijar/abraçar; elogio só amolece um pouco. ':'')+
+ ((c.mem&&c.mem.length)?'Coisas que aconteceram entre vocês (lembre delas): '+c.mem.join('; ')+'. ':'')+
+ (c.crime&&c.rel==='namorando'?'Ele anda se metendo com crime: você tem medo de perder ele, fica nervosa e pede pra ele parar. ':'')+
  'Você está conversando com o jogador, um rapaz jovem'+(D().pname?' chamado '+D().pname:'')+'. Relação: '+relTxt(c)+' (afinidade '+Math.round(c.aff)+' de 100).'+((c.known||c.met||c.nameSaid)?' Vocês JÁ se conhecem e ele sabe seu nome: NUNCA se apresente de novo.':''),
  'Situação agora: '+whereTxt(c,ctx),
  'Você vive num jogo de mundo aberto com carros, uma cidade, a mansão com piscina dele e uma balada, mas aja como uma PESSOA REAL desse mundo (nunca fale em jogo).',
@@ -7020,7 +7054,7 @@ function aiParse(c,txt,ctx){let t=String(txt||'').replace(/\r/g,'');t=t.split(/\
  return {r:t,dA,act,ai:1};}
 /* conversa: decide IA ou motor local e entrega a resposta */
 function askNPC(c,ctx,f){if(c.pendAsk&&Date.now()-(c.pendAt||0)<40000)return;c.pendAsk=1;c.pendAt=Date.now();c.typing=1;const askAt=(c.msgs||[]).length;refresh(c,ctx,f);
- const last=[...c.msgs].reverse().find(m=>m[0]==='me'),text=last?last[1]:'';const ks=intents(text).L.map(o=>o.k);
+ const last=[...c.msgs].reverse().find(m=>m[0]==='me'),text=last?last[1]:'';const ks=intents(text).L.map(o=>o.k);if(last&&!last.fx){last.fx=1;try{moodFx(c,text);}catch(e){}}
  const done=res=>{c.pendAsk=0;c.typing=0;if(!res)res=reply(c,text,ctx);res.at=askAt;applyRes(c,res,ctx,f);refresh(c,ctx,f,1);
   const lm=c.msgs[c.msgs.length-1];if(lm&&lm[0]==='me'&&!c.blocked)askNPC(c,ctx,f);};
  if(ks.includes('forward')||ks.includes('insult')&&(c.ins||0)>=2||!aiUsable()){const r=reply(c,text,ctx);setTimeout(()=>done(r),Math.min(1800,450+r.r.length*18));return;}
@@ -7066,7 +7100,7 @@ function doAct(f,act,silent){const c=f.c,q=f.guest||guestOf(c);
   if(c.known){if(!silent)faceSay(f,'Ué, você já tem meu número kkk');return;}c.known=true;addAff(c,5);D().c[c.id]=c;delete SOC.tmp[c.id];if(!silent)faceSay(f,c.fem?pick(['Claro! Anota aí 📱','Pode ser, me chama lá!'],c):pick(['Fechou, mano! Anota aí 📱','Demorou, me chama no zap'],c));save();H.notify('📱 '+c.name+' foi '+(c.fem?'adicionada':'adicionado')+' aos contatos');updBadge();return;}
  if(!q)return;
  if(act==='follow'){q.mode='follow';q.rest=0;}else if(act==='wait'){q.mode='wait';q.path=null;}else if(act==='pool'){q.mode='pool';q.pt=null;}else if(act==='leave'){if(q.live){q.mode='live';q.pt=null;}else q.mode='leave';closeTalk();}
- else if((act==='kiss'||act==='hug')&&!q.inW&&!S.p.swim){setTimeout(()=>{closeTalk();SOC.kiss={q,t:act==='kiss'?3.6:2.6,T:act==='kiss'?3.6:2.6,k:0,dd:act==='kiss'?.3:.34,kiss:act==='kiss'};q.kiss=SOC.kiss.T;q.path=null;},silent?900:0);addAff(c,2);}}
+ else if((act==='kiss'||act==='hug')&&!q.inW&&!S.p.swim){{const was=angLvl(c);if(calm(c,act==='kiss'?35:20)||(was&&!angLvl(c)))setTimeout(()=>bub(q,pick(['Hmm... tá bom, você me convenceu 🙄❤️','Tá perdoado... dessa vez 😒❤️'],c)),1800);else if(was)setTimeout(()=>bub(q,pick(['Hmm... ainda tô brava, mas continua 🙄','Não pensa que vai ser fácil assim 😒'],c)),1800);}try{seenWith(q,act);}catch(e){}setTimeout(()=>{closeTalk();SOC.kiss={q,t:act==='kiss'?3.6:2.6,T:act==='kiss'?3.6:2.6,k:0,dd:act==='kiss'?.3:.34,kiss:act==='kiss'};q.kiss=SOC.kiss.T;q.path=null;},silent?900:0);addAff(c,2);}}
 function talk(c,guest,pd,again,ex){const pn=panel();SOC.open=1;const p=PP(c);const f=SOC.face&&SOC.face.c===c?SOC.face:(SOC.face=Object.assign({c,guest,pd},ex||{}));guest=f.guest;
  if(!again){const first=!c.met&&!c.known&&!c.nameSaid&&c.rel!=='namorando';c.met=1;
   if(c.blocked){faceSay(f,T(pick(['Não quero papo contigo. Sai daqui.','Você me xingou, esqueceu? Me deixa.'],c),c));}
@@ -7205,7 +7239,7 @@ function endAct(silent){const A=SOC.act;if(!A||A.ending)return;A.ending=1;const 
   if(q){q.act=null;q.x=S.p.x+.9;q.z=S.p.z+.4;q.y=hY(q.x,q.z);q.rest=5;q.pt=null;q.path=null;}SOC.act=null;S.lockMove=0;if(SOC.tv)SOC.tv.on=A.k==='sofa'?0:SOC.tv.on;actBar();};
  if(silent)fn();else fadeDo(fn);}
 SOC.endAct=endAct;
-function startBed(q){fadeDo(()=>{startAct('bed',q);if(q)setTimeout(()=>bub(q,pick(['Vem cá, deita aqui comigo ❤️','Que cama gostosa 🥰','Juntinhos agora 😊'],q.c)),400);});}
+function startBed(q){if(q&&angLvl(q.c)===2){bub(q,pick(['Deitar contigo? Depois do que você fez? Nem pensar 😤','Hoje não, tô brava contigo'],q.c));return;}try{if(q)seenWith(q,'bed');}catch(e){}fadeDo(()=>{startAct('bed',q);if(q)setTimeout(()=>bub(q,pick(['Vem cá, deita aqui comigo ❤️','Que cama gostosa 🥰','Juntinhos agora 😊'],q.c)),400);});}
 function bedSleep(){const A=SOC.act;if(!A)return;const h=S.hour,night=h>=18||h<6;fadeDo(()=>{S.hour=night?7:(h+3)%24;if(A.q){addAff(A.q.c,3);setTimeout(()=>bub(A.q,night?'Bom dia, amor ❤️ dormiu bem?':'Que soninho bom kkk ❤️'),900);}save();},'😴 Zzz...');}
 /* TV */
 function tvMenu(change){const g=SOC.act&&SOC.act.q||gfHome();closeTalk();const pn=panel();SOC.open=1;pn.style.display='flex';
