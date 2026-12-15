@@ -4304,7 +4304,7 @@ ACT.msell2=d=>{const id=d.id,o=SAVE.mk.o[id]&&SAVE.mk.o[id][+d.i];if(!o||!SAVE.c
 ACT.msp=d=>{const own=SAVE.cars[d.id],def=carById(d.id),p=PARTS.find(x=>x.id===d.p);if(!own||!def||!p)return;ensureOwn(own);const lv=own.up[p.id]||0;if(lv<1)return;
  SAVE.money+=Math.round(partCost(p,def,lv-1)*.8/10)*10;own.up[p.id]=lv-1;if(!own.up[p.id])delete own.up[p.id];persist();MENU.market();};
 /* ===== ONLINE: ID do jogador + painel do criador (Firebase REST) ===== */
-const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v118',GAMEV='1.1.1';
+const FBURL='https://car-3-7117b-default-rtdb.firebaseio.com',GVER='v119',GAMEV='1.1.1';
 function fbPing(){try{if(!SAVE.first){SAVE.first=Date.now();persist();}
  fetch(FBURL+'/players/'+SAVE.pid+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:Date.now(),f:SAVE.first,v:GVER})}).catch(()=>{});}catch(e){}}
 fbPing();setInterval(fbPing,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fbPing();});
@@ -5854,6 +5854,7 @@ function rainFx(eye){const w=S.wet;if(w<.05)return;const n=Math.floor(260*Math.m
  S.R.points(list,true,true,S.R.sc.h*.5);}
 function render(dt){const R=S.R,W=S.W,cam=S.cam,p=S.p,env=envFor(S.hour);rainStep(dt);{const w=S.wet;R.wet=w;if(w>0){const gr=(e,k)=>{const l=(e[0]+e[1]+e[2])/3;return[lerp(e[0],l*k,w*.8),lerp(e[1],l*k,w*.8),lerp(e[2],l*k*1.05,w*.8)];};env.sunC=env.sunC.map(x=>x*(1-.72*w));env.fog=gr(env.fog,.82);env.skyT=gr(env.skyT,.8);env.skyH=gr(env.skyH,.85);env.fogD=env.fogD*(1+2.4*w);env.amb=env.amb*(1+.15*w);}}R.setEnv(env);R.bloom=S.gp.bloom*clamp(env.night*1.3,0,1);if(R.bloom<.05)R.bloom=0;R.flash=S.flash*.8;R.vig=1.25;
  const fw=[Math.cos(cam.psi),0,Math.sin(cam.psi)];const shk=cam.sh*.18;const sx=(Math.random()-.5)*shk,sy=(Math.random()-.5)*shk;
+ if(OW.SOC&&OW.SOC.camOv){const co=OW.SOC.camOv();if(co){const a=Math.min(1,dt*5);if(!cam._ov){cam._ov=1;Object.assign(cam,co);}else for(const k of['x','y','z','tx','ty','tz','fov'])cam[k]+=(co[k]-cam[k])*a;}else cam._ov=0;}
  if(S.dbgCam)Object.assign(cam,S.dbgCam);
  const asp=R.cv.width/R.cv.height;const proj=M4.persp(cam.fov*.95,asp,.3,2600);const eye=[cam.x+sx,cam.y+sy,cam.z];const view=M4.look(eye,[cam.tx+sx,cam.ty+sy,cam.tz],[0,1,0]);const vp=M4.mul(proj,view);
  const focus=[cam.tx,0,cam.tz];const _shOn=R.shOn;if(S.inside)R.shOn=false;const sVP=shadowVP(focus,env);const night=env.night;const lightOn=night>.12||(S.rain&&S.wet>.25);
@@ -6381,11 +6382,11 @@ function bodyCh(L){if(L&&L.b==='man_scan'){L.b='orig';L.top=null;L.bot=null;}if(
 function garBy(id){return (S.gar||[]).find(g=>g.id===id);}
 function itKey(it){return it?it.id+(it.ti!=null?':'+it.ti:''):'';}
 P.applyLook=function(){if(!S||!S.rig)return;const c=bodyCh(S.tryPrev||LK());if(S.rig.C!==c){S.rig.C=c;}};
-P.pdraw=function(R,M,pose){const L=S.tryPrev||LK();const c=bodyCh(L);if(S.rig&&S.rig.C!==c)S.rig.C=c;
+P.pdraw=function(R,M,pose){const L=S.lookOv||S.tryPrev||LK();const c=bodyCh(L);if(S.rig&&S.rig.C!==c)S.rig.C=c;
  const GB=(window.OWP&&OWP.garBody)||'orig';if(c===S.ch&&GB!=='orig'){for(const m of c.meshes)R.draw(m.mesh,M,pose,m.mesh.mat.tex&&S.pTint?S.pTint:undefined);return;}
  const base=(c===S.ch&&GB==='orig')||c.name===GB;const hid={};if(base){const HS={tee_az:['torso'],tee_w:['torso'],hood:['torso'],camo:['hips','upleg','loleg'],cargo:['hips','upleg','loleg'],camo_s:['hips','upleg'],cargo_s:['hips','upleg']};for(const it of[L.top,L.bot])if(it&&HS[it.id])HS[it.id].forEach(k=>hid[k]=1);}
  const bt=1;for(const m of c.meshes){if(m.slot&&hid[m.slot])continue;R.draw(m.mesh,M,pose,c===S.ch&&m.mesh.mat.tex&&S.pTint?S.pTint:undefined);}
- if(base){for(const it of[L.top,L.bot]){if(!it)continue;const g=garBy(it.id);if(!g)continue;const tn=(g.tints&&it.ti!=null&&g.tints[it.ti])?g.tints[it.ti][1].map(v=>v*(bt>1?.9:1)).concat([1]):undefined;for(const m of g.meshes)R.draw(m.mesh,M,pose,tn);}}};
+ if(base){for(const it of[L.top,L.bot]){if(!it)continue;const g=garBy(it.id);if(!g)continue;const tn=it.tint?it.tint.concat([1]):(g.tints&&it.ti!=null&&g.tints[it.ti])?g.tints[it.ti][1].map(v=>v*(bt>1?.9:1)).concat([1]):undefined;for(const m of g.meshes)R.draw(m.mesh,M,pose,tn);}}};
 /* ---------- desenho estatico de roupas (manequins / parede) ---------- */
 let IDP=null;function idPose(){if(!IDP){IDP=new Float32Array(22*16);for(let i=0;i<22;i++){IDP[i*16]=1;IDP[i*16+5]=1;IDP[i*16+10]=1;IDP[i*16+15]=1;}}return IDP;}
 function drawGar(R,id,ti,M){const g=garBy(id);if(!g)return;const tn=(g.tints&&ti!=null&&g.tints[ti])?g.tints[ti][1].concat([1]):undefined;for(const m of g.meshes)R.draw(m.mesh,M,idPose(),tn);}
@@ -6583,7 +6584,9 @@ const IN=[
  ['drink',/\b(bebida|beber|drink|drinque|cerveja|tomar algo|bebe algo)\b/],
  ['opinion',/\b(o que (voce )?acha|que voce acha|qual (e )?sua opiniao)\b/],
  ['plans',/\b((o )?que (a gente|nos|vamos|bora) (faz|fazer)|vamos fazer (o que|algo)|bora fazer (o que|algo)|fazer o que agora)\b/],
- ['cheat',/\b(outra (mulher|mina|menina|garota)|me beijando|me beijou|beijei (outra|uma|a)|fiquei com (outra|uma)|te trai|trai voce|trair)\b/],
+ ['cheat',/\b(outra (mulher|mina|menina|garota|namorada)|duas mulheres|duas namoradas|minha outra|me beijando|me beijou|beijei (outra|uma|a)|fiquei com (outra|uma)|te trai|trai voce|trair)\b/],
+ ['baby',/\b(filho|filha|filhos|bebe|neném|nenem|gravida|engravidar|ter um bebe|ser pai|ser mae)\b/],
+ ['vague',/^\s*(como assim|como faz|como|oq|o que|que|hein|uhum oq|uhum o que|oxe|como e isso|explica|que isso|serio)[\s?!.]*$/],
  ['bedtog',/\b(dorme comigo|dormir comigo|deita comigo|deitar comigo|deitar junt\w*|dormir junt\w*|deita aqui comigo|vem deitar|vem dormir)\b/],
  ['bathtog',/\b(banho (junto|comigo|juntos)|banhar (junto|comigo|juntos)|tomar banho (comigo|junto)|toma banho comigo)\b/],
  ['tv',/\b(ver (um )?filme|assistir|televisao|tv|netflix|filminho)\b/],
@@ -6595,7 +6598,7 @@ const IN=[
  ['myname',/\b(me chamo|meu nome e|meu nome eh|me chamou|pode me chamar de) ([a-z]{2,20})/],
   ['seen',/\b(falando da (menina|mina|moca|garota|mulher)|viu (ai )?(a |o |minha |meu |aquela |aquele |essa |esse )?(namorada|menina|mulher|mina|garota|moca|cara|amiga|amigo)|cade (a |o |minha |meu )?(namorada|menina|mina|moca|garota)|(menina|mina|moca|garota|mulher) que (tava|estava) (aqui|aq|ali))\b/],
  ['pool',/\b(piscina|nadar|mergulhar|mergulho|banho de piscina|banhar|cair na agua|entrar na agua)\b/],
- ['home',/\b((vem|venha|vamos|bora|quer vir|pode vir|aparece|cola|colar|chega|passa) (aqui |la |ca )?(em |na |pra |para )?(minha |a minha )?(casa|mansao)|minha casa|la em casa|aqui em casa|vem pra ca|me visitar|me visita|vem me ver|aparece aqui)\b/],
+ ['home',/\b((vem|venha|vamos|bora|quer vir|pode vir|aparece|cola|colar|chega|passa) (aqui |aq |la |ca )?(em |na |pra |para )?(minha |a minha )?(casa|mansao)|minha casa|la em casa|aqui em casa|vem pra ca|me visitar|me visita|vem me ver|aparece aqui)\b/],
  ['out',/\b((vamos|bora|quer) (sair|dar um role|dar uma volta|passear|comer algo|comer alguma coisa)|um role)\b/],
  ['name',/\b((qual|como) (e )?(o )?seu nome|como (voce )?se chama|seu nome)\b/],
  ['age',/\b(quantos anos|sua idade)\b/],
@@ -6639,7 +6642,7 @@ const IN=[
 function intents(raw){const t=norm(raw),out=[];for(const [k,r] of IN){const m=t.match(r);if(m)out.push({k,i:m.index,m});}const L0=out;
  // limpar conflitos
  const has=k=>out.some(o=>o.k===k),del=k=>{const i=out.findIndex(o=>o.k===k);if(i>=0)out.splice(i,1);};
- if(has('doing'))del('where');if(has('live'))del('where');if(has('carbad')){del('t_car');del('goodnews');}if(has('opinion')&&L0.some(o=>o.k[0]==='t'&&o.k[1]==='_'))del('opinion');if(has('movein')){del('home');del('follow');del('pool');}if(has('swimwear'))del('pool');if(has('cheat')){del('seen');del('kiss');}if(has('bedtog')){del('sleep');del('follow');}if(has('bathtog')){del('pool');del('sleep');}if(has('lap')){del('tv');del('sleep');del('bedtog');}if(has('forward')){del('sleep');del('swimwear');}if(has('seen')){del('date');del('where');}if(has('myname'))del('name');if(has('said'))del('why');if(has('pool')){del('home');del('t_water');}if(has('date')){del('single');}if(has('love'))del('likeyou');if(has('leave'))del('bye');
+ if(has('doing'))del('where');if(has('live'))del('where');if(has('carbad')){del('t_car');del('goodnews');}if(has('opinion')&&L0.some(o=>o.k[0]==='t'&&o.k[1]==='_'))del('opinion');if(has('movein')){del('home');del('follow');del('pool');}if(has('swimwear'))del('pool');if(has('cheat')){del('seen');del('kiss');del('date');}if(has('baby')){del('plans');del('sleep');del('bedtog');}if(has('bedtog')){del('sleep');del('follow');}if(has('bathtog')){del('pool');del('sleep');}if(has('lap')){del('tv');del('sleep');del('bedtog');}if(has('forward')){del('sleep');del('swimwear');}if(has('seen')){del('date');del('where');}if(has('myname'))del('name');if(has('said'))del('why');if(has('pool')){del('home');del('t_water');}if(has('date')){del('single');}if(has('love'))del('likeyou');if(has('leave'))del('bye');
  if(has('likes')&&(has('likeyou')||has('love')))del('likes');if(has('how'))del('good');if(has('kiss')&&has('bye'))del('kiss');
  if(has('number')){del('t_money');}if(has('badnews')){del('t_work');del('sad');del('t_car');}
  out.sort((a,b)=>a.i-b.i);return {t,q:/\?/.test(raw)||/^ (como|onde|qual|quem|quando|por que|o que|voce|quantos|cade)\b/.test(t),L:out};}
@@ -6666,7 +6669,7 @@ function smartFb(c,raw,I){const t=I.t,k=kwOf(raw),dating=c.rel==='namorando',lo=
  const L=[];const pn=D().pname;
  L.push('Kkk você é doido','Hmm... me explica melhor isso aí kkk','E aí, o que mais você conta?','Sério? Fala mais','Kkk tá bom, e você, tá fazendo o quê?');
  if(pn)L.push('Ai '+pn+', você é engraçado kkk');
- if(dating)L.push(fem?'Amo quando você conversa comigo assim ❤️':'Tô amando conversar contigo ❤️',fem?'Você é muito fofo, sabia? 🥰':'Você é muito fofa, sabia? 🥰');
+ if(dating)L.push(fem?'Amo quando você conversa comigo assim ❤️':'Tô amando conversar contigo ❤️',fem?'Você é muito fofo, sabia? 🥰':'Você é muito fofa, sabia? 🥰','Vem cá, me dá um beijo 😘','Para de enrolar e me abraça kkk ❤️');
  if(lo==='piscina')L.push('Bora entrar na água? Tá um calor kkk','Esse sol tá bom demais aqui na beira ☀️');
  else if(lo==='cama')L.push('Tô tão bem aqui deitadinha contigo ❤️','Me conta como foi teu dia 🥰','Fica mais um pouquinho aqui comigo');
  else if(lo==='sofa')L.push('Esse filme tá bom, né?','Pega a pipoca pra mim kkk 🍿','Adoro ver filme contigo ❤️');
@@ -6714,6 +6717,8 @@ function reply(c,raw,ctx){const I=intents(raw),L=I.L,p=PP(c),m=mood(c),fem=c.fem
    if(dating||c.aff>=60){act='movein';say(pick(['Sério?? Eu topo! Vou entrar agora 🥰','Aiii, sim! Me mostra a casa por dentro ❤️','Achei que você nunca ia pedir! Tô indo pra dentro 😍'],c),6);}
    else if(c.aff>=40)say(pick(['Hmm... calma kkk, deixa a gente se conhecer mais primeiro 😳','Morar junto já? Me conquista mais um pouquinho 😏'],c));
    else say('Kkkk tá doido? Mal te conheço 😅',-2);n=9;break;
+  case 'baby':c.topic='baby';if(dating)say(pick(['Um bebê nosso? 🥺 Ai amor, eu sonho com isso','Imagina um nenenzinho com a tua cara kkk 🥰','Quero sim, amor... mas primeiro bora curtir muito a gente ❤️'],c),3);else if(fem)say(pick(['Filho?? Kkk a gente nem namora 😳','Calma, primeiro me conquista kkk'],c));else say('Kkk tá doido, mano?');n=9;break;
+  case 'vague':if(c.topic==='baby'&&dating)say(pick(['Ué, ter um bebê nosso, amor 🥰 um dia a gente tem','Tô falando do nosso futuro, bobo ❤️'],c));else{const lt=(c.msgs||[]).filter(m=>m[0]==='them');const ly=lt.length?lt[lt.length-1][1]:'';say(ly?pick(['Desculpa, falei sem pensar kkk 😅 do que você tava falando mesmo?','Me perdi na conversa kkk, fala de novo?'],c):'Oi? Fala de novo kkk');}n=9;break;
   case 'cheat':if(dating){say(pick(['O QUÊ? Que mulher é essa te beijando?? 😡','Sério que você tá me falando isso? Tô muito chateada 😤','Então tinha outra aqui?! Nem fala comigo agora 😠'],c),-12);}else say(pick(['Kkk e eu com isso? Problema seu 😅','Hmm... não é da minha conta kkk'],c));n=9;break;
   case 'bedtog':if(!fem){say('Kkk tá doido, mano? 😂');n=9;break;}if(!dating){say(pick(['Kkk calma, a gente nem namora 😅','Hmm, devagar aí kkk'],c));n=9;break;}
    if(guestOf(c)&&tg){act='bed';say(pick(['Bora, amor ❤️ vem deitar comigo','Vamos sim, juntinhos 🥰'],c),2);}else say(pick(['Quando eu tiver aí contigo a gente deita juntinho ❤️','Vem pra casa que eu deito contigo 🥰'],c),1);n=9;break;
@@ -6895,7 +6900,7 @@ function updGuest(q,dt){const p=S.p,c=q.c;if(q.act){if(!SOC.act||SOC.act.q!==q){
  if(q.inW){const bot=poolBot(q.x);q.deep=P.wy-bot>1.3;const ty=q.deep?P.wy-1.32+Math.sin(S.t*2.2+q.ph*4)*.035:bot;q.y+=(ty-q.y)*Math.min(1,dt*5);if(moving&&Math.random()<dt*6)splashAt(q.x+Math.cos(q.psi)*.4,P.wy,q.z+Math.sin(q.psi)*.4,1);}
  else{q.deep=false;q.y=S.W.groundH(q.x,q.z);const Hs=S.W.house;if(Hs&&q.x>Hs.x0-.6&&q.x<Hs.x1+.6&&q.z>Hs.z0-1.6&&q.z<Hs.z1+.6)q.y+=.045;}
  // falas de clima
- q.say-=dt;if(q.say<=0&&Math.hypot(p.x-q.x,p.z-q.z)<12&&!SOC.open){q.say=22+Math.random()*25;if(q.live&&c.fem){bub(q,c.rel==='namorando'?pick(['Amo morar aqui contigo ❤️','Vem cá, tô com saudade 🥰','Já arrumei o quarto, amor kkk','Bora ver um filme hoje? 🍿'],c):pick(['Essa casa é linda demais','Adorei morar aqui 😊'],c));return;}bub(q,q.inW?(c.fem?pick(['A água tá uma delícia! 😄','Vem nadar comigo! 🏊','Kkkk olha eu boiando'],c):pick(['Água tá top, parceiro!','Bora apostar corrida na piscina? 🏊'],c)):(c.fem?pick(['Que casa linda! 😍','Adorei esse lugar','Tua piscina é muito top'],c):pick(['Mano, que mansão!','Tua casa é brabíssima 🤙','Bora dar um mergulho?'],c)));}}
+ q.say-=dt;if(q.say<=0&&Math.hypot(p.x-q.x,p.z-q.z)<12&&!SOC.open){q.say=22+Math.random()*25;if(q.live&&c.fem){bub(q,c.rel==='namorando'?pick(['Amo morar aqui contigo ❤️','Vem cá, tô com saudade 🥰','Já arrumei o quarto, amor kkk','Bora ver um filme hoje? 🍿','Me dá um beijo? 😘','Você tá lindo hoje, sabia? 😏','Vem cá, quero um abraço ❤️','Hoje você não me escapa kkk 😏'],c):pick(['Essa casa é linda demais','Adorei morar aqui 😊'],c));return;}bub(q,q.inW?(c.fem?pick(['A água tá uma delícia! 😄','Vem nadar comigo! 🏊','Kkkk olha eu boiando'],c):pick(['Água tá top, parceiro!','Bora apostar corrida na piscina? 🏊'],c)):(c.fem?pick(['Que casa linda! 😍','Adorei esse lugar','Tua piscina é muito top'],c):pick(['Mano, que mansão!','Tua casa é brabíssima 🤙','Bora dar um mergulho?'],c)));}}
 /* Valentina (Glamour): de dia anda pelas calcadas perto da balada; de 20h as 4h fica dentro da balada */
 function glamUpd(){if(!S.peds||!S.peds.length)return;if(!SOC.glPd){const gi=(S.people||[]).findIndex(c=>c.name==='glamour');const club=(S.W.places||[]).find(p=>p.id==='club');if(gi<0||!club||!club.out)return;const C=OW.CITY;const pd=S.peds[S.peds.length-1];
   pd.pc=gi;pd.glam=1;const b0=Math.floor(club.out[0]/C.PITCH),b1=Math.floor(club.out[1]/C.PITCH);let best=1e9,bs=0;const s0=pd.s;for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){pd.bi=b0+a;pd.bj=b1+b;for(let k=0;k<80;k++){pd.s=k*4;const q=H.pedPos(pd);const d=Math.hypot(q[0]-club.out[0],q[1]-club.out[1]);if(d<best){best=d;bs=[pd.bi,pd.bj,pd.s];}}}pd.bi=bs[0];pd.bj=bs[1];pd.s=bs[2];pd.sp=1.05;pd.rig=null;SOC.glPd=pd;}
@@ -6906,7 +6911,7 @@ SOC.update=function(dt){if(!S)return;
  for(const q of SOC.guests)updGuest(q,dt);SOC.guests=SOC.guests.filter(q=>!q.gone);
  for(const dr of (S.W.doors||[])){if(dr.gOpen&&S.t-dr.gOpen>4&&Math.hypot(dr.cx-S.p.x,dr.cz-S.p.z)>2.2){dr.open=false;dr.gOpen=0;}}
  if(SOC.kiss){const K=SOC.kiss;K.t-=dt;S.lockMove=1;const q=K.q;const e=K.T-K.t;const k=Math.min(1,e/.5,K.t/.45);K.k=Math.max(0,k);
-  if(SOC.dbgFreeze){}else{const ang=Math.atan2(q.z-S.p.z,q.x-S.p.x);S.p.psi=ang;S.p.speed=0;const dd=K.dd;const tx=S.p.x+Math.cos(ang)*dd,tz=S.p.z+Math.sin(ang)*dd;q.x+=(tx-q.x)*Math.min(1,dt*6);q.z+=(tz-q.z)*Math.min(1,dt*6);q.psi=ang+Math.PI;}
+  if(SOC.dbgFreeze){}else{if(K.a0==null)K.a0=Math.atan2(q.z-S.p.z,q.x-S.p.x);const ang=K.a0;const ad=x=>Math.atan2(Math.sin(x),Math.cos(x));S.p.psi+=ad(ang-S.p.psi)*Math.min(1,dt*8);S.p.speed=0;const pz=S.people&&S.people[q.c.pc]&&S.people[q.c.pc].bq;const dd=K.dd+(pz?.07:0);const tx=S.p.x+Math.cos(ang)*dd,tz=S.p.z+Math.sin(ang)*dd;const sm=Math.min(1,dt*3.5);q.x+=(tx-q.x)*sm;q.z+=(tz-q.z)*sm;q.psi+=ad(ang+Math.PI-q.psi)*Math.min(1,dt*8);}
   if(K.kiss&&e>.6&&!K.h){K.h=1;hearts(q);}if(K.t<=0){SOC.kiss=null;S.lockMove=0;q.kiss=0;}}
  // mensagens espontaneas
  SOC.tmsg=(SOC.tmsg==null?150:SOC.tmsg)-dt;if(SOC.tmsg<=0){SOC.tmsg=180+Math.random()*180;aiSpont();}
@@ -6934,7 +6939,7 @@ function hugPose(r,k,role,otherH,kiss){r.q.set(S.idleQ);r.hp[0]=S.idleHp[0];r.hp
 SOC.ppose=function(rig){if(SOC.act&&S.mode==='foot'){actPPose(rig);return;}if(!SOC.kiss||S.mode!=='foot')return;const K=SOC.kiss,q=K.q;const oh=q.rig?headY(q.rig):1.55;hugPose(rig,K.k,'waist',oh,K.kiss);};
 /* ---------- desenhar convidados ---------- */
 SOC.draw=function(R,eye){if(!S||S.inside)return;try{SOC.drawPoolGirl(R,eye);}catch(e){}try{drawTV(R,eye);}catch(e){}for(const q of SOC.guests){if(q.st==='travel'||q.st==='change'||q.ride)continue;const d=Math.hypot(q.x-eye[0],q.z-eye[2]);if(d>90)continue;const ch=(S.people&&S.people[q.c.pc])||S.ch;if(!q.rig||q.rig.C!==ch)q.rig=new OW.Rig(ch);const r=q.rig,J=r.J;let M;
-  if(q.act){if(q.act.sit)sitAny(r);else{OW.idleQ(r);for(let i=0;i<J;i++)r.D[i]=null;r.fk();r.finish();}M=q.act.lie?lieM(q.x,q.y+q.act.h,q.z,q.psi):M4.mul(M4.T(q.x,q.y,q.z),M4.RY(-q.psi));}
+  if(q.act){if(q.act.sit)sitAny(r,.76);else{OW.idleQ(r);for(let i=0;i<J;i++)r.D[i]=null;r.fk();r.finish();}M=q.act.lie?lieM(q.x,q.y+q.act.h,q.z,q.psi):M4.mul(M4.T(q.x,q.y,q.z),M4.RY(-q.psi));}
   else if(SOC.kiss&&SOC.kiss.q===q){const K=SOC.kiss;if(ch.bq){OW.idleQ(r);for(let i=0;i<J;i++)r.D[i]=null;r.fk();r.finish();}else hugPose(r,K.k,'neck',headY(S.rig),K.kiss);M=M4.mul(M4.T(q.x,q.y,q.z),M4.RY(-q.psi));}
   else if(q.inW&&q.deep){r.q.set(S.idleQ);r.hp[0]=S.idleHp[0];r.hp[1]=S.idleHp[1];r.hp[2]=S.idleHp[2];for(let i=0;i<J;i++)r.D[i]=null;const w=q.ph*6.28;
    if(q.moving){r.D[7]=OW.rotZ(-1.2+Math.sin(w)*1.6);r.D[11]=OW.rotZ(-1.2-Math.sin(w)*1.6);r.D[8]=OW.rotZ(-.25);r.D[12]=OW.rotZ(-.25);r.D[14]=OW.rotZ(Math.sin(w*2)*.35);r.D[18]=OW.rotZ(-Math.sin(w*2)*.35);r.D[15]=OW.rotZ(-.15);r.D[19]=OW.rotZ(-.15);}
@@ -7177,7 +7182,7 @@ function fadeDo(fn,txt){const ov=document.createElement('div');ov.style.cssText=
 let abar=null;
 function actBar(){if(!abar){abar=document.createElement('div');abar.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;z-index:9;max-width:92%';['pointerdown','touchstart','mousedown'].forEach(ev=>abar.addEventListener(ev,e=>e.stopPropagation()));S.root.appendChild(abar);}
  const A=SOC.act;if(!A||SOC.open){abar.style.display='none';return;}abar.style.display='flex';const q=A.q,B=[];
- if(A.k==='bed'){B.push(['😴 Dormir','sleep']);}
+ if(A.k==='bed'){if(q&&q.c.rel==='namorando')B.push(['💕 Noite romântica','night']);B.push(['😴 Dormir','sleep']);}
  if(A.k==='sofa'){B.push(['🎬 Trocar filme','film']);if(q)B.push(A.lap?['🛋️ Sentar do lado','sit']:['😌 Deitar no colo','lap']);}
  if(q)B.push(['💬 Conversar','talk']);if(A.k!=='shower')B.push(['🚶 Levantar','up']);
  const key=B.map(b=>b[1]).join();if(abar.dataset.k===key)return;abar.dataset.k=key;
@@ -7186,7 +7191,8 @@ function actBar(){if(!abar){abar=document.createElement('div');abar.style.cssTex
 function actBtn(a){const A=SOC.act;if(!A)return;const q=A.q;
  if(a==='up')endAct();else if(a==='talk'&&q)talk(q.c,q,null,0,{loc:A.k==='bed'?'cama':'sofa'});else if(a==='film')tvMenu(true);
  else if(a==='lap'||a==='sit')fadeDo(()=>{A.lap=a==='lap';placeAct();if(q)bub(q,a==='lap'?pick(['Deita aqui, amor ❤️','Vem, encosta aqui 🥰'],q.c):'Vem pertinho 😊');});
- else if(a==='sleep')bedSleep();abar.dataset.k='';}
+ else if(a==='sleep')bedSleep();else if(a==='night')romNight();abar.dataset.k='';}
+function romNight(){const A=SOC.act;if(!A||!A.q)return;const q=A.q;fadeDo(()=>{S.hour=7;addAff(q.c,8);q.c.nights=(q.c.nights||0)+1;save();setTimeout(()=>bub(q,pick(['Bom dia, amor ❤️ que noite, hein 🥰','Acordei apaixonada kkk ❤️','Bom dia, meu amor 😘 fica mais um pouquinho aqui'],q.c)),900);},'💕 🌙 💕');}
 /* posicoes (coordenadas da mansao) */
 function placeAct(){const A=SOC.act,q=A.q;const p=S.p;let P,G;
  if(A.k==='bed'){P={x:64.45,z:38.62,psi:-Math.PI/2,lie:1,h:.64};G={x:65.55,z:38.62,psi:-Math.PI/2,lie:1,h:.64};}
@@ -7247,10 +7253,14 @@ function actUpd(dt){const A=SOC.act;actBar();if(!A)return;A.t+=dt;S.lockMove=1;c
   if(A.t>A.end){const gf=A.gf;if(A.q)A.q.sw=A.q.swOld||false;endAct();setTimeout(()=>{H.notify('🚿 Banho tomado!');if(gf)bub(gf,pick(['Tá cheiroso, hein 😘','Hmm, que cheirinho bom ❤️'],gf.c));},800);}return;}
  if(A.q&&A.k==='sofa'&&SOC.tv&&SOC.tv.on&&!SOC.open){A.say-=dt;if(A.say<=0){A.say=18+Math.random()*16;bub(A.q,pick(FALA[FILMES[SOC.tv.fi].g],A.q.c));}}}
 /* poses */
-function sitAny(r){const C=r.C;if(C.bq){r.q.set(C.bq);r.hp[0]=C.bhp[0]-.05;r.hp[1]=.62;r.hp[2]=C.bhp[2];}else{r.q.set(S.idleQ);r.hp[0]=S.idleHp[0]-.05;r.hp[1]=.62;r.hp[2]=S.idleHp[2];}for(let i=0;i<r.J;i++)r.D[i]=null;r.fk();
- r.limb(JJ.lul,JJ.lll,JJ.lfo,[.5,.06,-.13],[1,.2,-.2]);r.limb(JJ.rul,JJ.rll,JJ.rfo,[.5,.06,.13],[1,.2,.2]);r.fk();r.finish();}
+function sitAny(r,hy){const C=r.C,h=hy||.62;if(C.bq){r.q.set(C.bq);r.hp[0]=C.bhp[0]-.05;r.hp[1]=h;r.hp[2]=C.bhp[2];}else{r.q.set(S.idleQ);r.hp[0]=S.idleHp[0]-.05;r.hp[1]=h;r.hp[2]=S.idleHp[2];}for(let i=0;i<r.J;i++)r.D[i]=null;r.fk();
+ r.limb(JJ.lul,JJ.lll,JJ.lfo,[.58,.08,-.13],[1,.2,-.2]);r.limb(JJ.rul,JJ.rll,JJ.rfo,[.58,.08,.13],[1,.2,.2]);r.fk();r.finish();}
 function lieM(x,y,z,psi){return M4.mul(M4.mul(M4.T(x,y,z),M4.RY(-psi)),M4.mul(M4.T(0,.13,0),M4.RZ(Math.PI/2)));}
-function actPPose(rig){const P=SOC.act.P;if(P&&P.sit)sitAny(rig);else{OW.idleQ(rig);for(let i=0;i<rig.J;i++)rig.D[i]=null;rig.fk();rig.finish();}}
+function actPPose(rig){const P=SOC.act.P;if(P&&P.sit)sitAny(rig,.76);else{OW.idleQ(rig);for(let i=0;i<rig.J;i++)rig.D[i]=null;rig.fk();rig.finish();}}
+SOC.camOv=function(){const A=SOC.act;if(!A||!A.P||S.mode!=='foot'||!S.W.estate)return null;const E=S.W.estate,X=a=>E.x0+a,Z=b=>E.z0+b,y=S.p.y;
+ if(A.k==='sofa')return A.lap?{x:X(52.6),y:y+1.85,z:Z(28.2),tx:X(49.6),ty:y+.75,tz:Z(30.0),fov:.95}:{x:X(53.4),y:y+1.7,z:Z(31.9),tx:X(49.6),ty:y+.85,tz:Z(30.25),fov:.95};
+ if(A.k==='bed')return {x:X(65),y:y+2.5,z:Z(36.3),tx:X(65),ty:y+.7,tz:Z(39.3),fov:.95};
+ if(A.k==='shower')return {x:X(67.2),y:y+2.2,z:Z(47.2),tx:X(70.2),ty:y+1.1,tz:Z(49.4),fov:.95};return null;};
 SOC.pmat=function(M){const A=SOC.act;if(!A||!A.P||!A.P.lie||S.mode!=='foot')return null;const p=S.p;return lieM(p.x,p.y+A.P.h,p.z,p.psi);};
 SOC.uberRide=function(v){const u=v.uber;if(!u)return;if((SAVE.money||0)<u.price){H.notify('Dinheiro insuficiente');return;}H.spend(u.price);S.lockMove=1;
  const ov=document.createElement('div');ov.style.cssText='position:absolute;inset:0;background:#000;opacity:0;transition:opacity .9s;z-index:12;display:flex;align-items:center;justify-content:center;color:#fff;font:700 19px system-ui;pointer-events:none';ov.textContent='🚕 Indo para '+u.dst.name.replace(/^\S+ /,'')+'...';S.root.appendChild(ov);requestAnimationFrame(()=>ov.style.opacity=1);
@@ -7290,7 +7300,7 @@ SOC.init=function(sv){S=sv;H=OW.H;SOC.act=null;SOC.tv=null;abar=null;tvT=null;tv
  if(!SOC.phb){SOC.phb=1;window.addEventListener('pagehide',()=>saveWorld());document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorld();});}
  hud=document.createElement('div');hud.style.cssText='position:absolute;left:12px;top:74px;background:rgba(0,0,0,.45);border-radius:12px;padding:5px 11px;color:#fff;font:700 14px system-ui;z-index:6;pointer-events:none';S.root.appendChild(hud);hudUpd();
  phBtn=document.createElement('button');phBtn.style.cssText='position:absolute;left:12px;top:calc(40% + 64px);width:52px;height:52px;border-radius:14px;border:2px solid #25d366;background:#0b141a;color:#fff;font-size:24px;z-index:6;pointer-events:auto';phBtn.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();cur=null;cfg=0;app='home';SOC.open=1;phoneUI();});S.root.appendChild(phBtn);updBadge();};
-SOC.close=closeTalk;SOC._fit=fitVV;SOC._save=saveWorld;SOC._sleep=sleep;SOC._uber=callUber;SOC._places=places;SOC._reply=reply;SOC._intents=intents;SOC._nav=()=>NAV;SOC._navFind=navFind;SOC._invite=invite;SOC._swimSet=swimSet;SOC._names=()=>NMAP;SOC._doAct=doAct;
+SOC.close=closeTalk;SOC._swimSet=swimSet;SOC._swimReq=swimReq;SOC._fit=fitVV;SOC._save=saveWorld;SOC._sleep=sleep;SOC._uber=callUber;SOC._places=places;SOC._reply=reply;SOC._intents=intents;SOC._nav=()=>NAV;SOC._navFind=navFind;SOC._invite=invite;SOC._swimSet=swimSet;SOC._names=()=>NMAP;SOC._doAct=doAct;
 })();
 /* ===== MAPA ABERTO: botao no menu ===== */
 ACT.openworld=()=>{if(window.OW&&OW.start)OW.start();};
