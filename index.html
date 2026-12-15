@@ -7216,7 +7216,7 @@ function fadeDo(fn,txt){const ov=document.createElement('div');ov.style.cssText=
 let abar=null;
 function actBar(){if(!abar){abar=document.createElement('div');abar.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;z-index:9;max-width:92%';['pointerdown','touchstart','mousedown'].forEach(ev=>abar.addEventListener(ev,e=>e.stopPropagation()));S.root.appendChild(abar);}
  const A=SOC.act;if(!A||SOC.open){abar.style.display='none';return;}abar.style.display='flex';const q=A.q,B=[];
- if(A.k==='bed'){if(q&&q.c.rel==='namorando')B.push(['💕 Noite romântica','night']);B.push(['😴 Dormir','sleep']);}
+ if(A.k==='bed'){if(q&&q.c.rel==='namorando'){B.push(['💕 Noite romântica','night']);B.push(['❤️ Fazer sexo','sex']);}B.push(['😴 Dormir','sleep']);}
  if(A.k==='sofa'){B.push(['🎬 Trocar filme','film']);if(q)B.push(A.lap?['🛋️ Sentar do lado','sit']:['😌 Deitar no colo','lap']);}
  if(q)B.push(['💬 Conversar','talk']);if(A.k!=='shower')B.push(['🚶 Levantar','up']);
  const key=B.map(b=>b[1]).join();if(abar.dataset.k===key)return;abar.dataset.k=key;
@@ -7225,8 +7225,13 @@ function actBar(){if(!abar){abar=document.createElement('div');abar.style.cssTex
 function actBtn(a){const A=SOC.act;if(!A)return;const q=A.q;
  if(a==='up')endAct();else if(a==='talk'&&q)talk(q.c,q,null,0,{loc:A.k==='bed'?'cama':'sofa'});else if(a==='film')tvMenu(true);
  else if(a==='lap'||a==='sit')fadeDo(()=>{A.lap=a==='lap';placeAct();if(q)bub(q,a==='lap'?pick(['Deita aqui, amor ❤️','Vem, encosta aqui 🥰'],q.c):'Vem pertinho 😊');});
- else if(a==='sleep')bedSleep();else if(a==='night')romNight();abar.dataset.k='';}
+ else if(a==='sleep')bedSleep();else if(a==='night')romNight();else if(a==='sex')startSex(A);abar.dataset.k='';}
 function romNight(){const A=SOC.act;if(!A||!A.q)return;const q=A.q;fadeDo(()=>{S.hour=7;addAff(q.c,8);q.c.nights=(q.c.nights||0)+1;save();setTimeout(()=>bub(q,pick(['Bom dia, amor ❤️ que noite, hein 🥰','Acordei apaixonada kkk ❤️','Bom dia, meu amor 😘 fica mais um pouquinho aqui'],q.c)),900);},'💕 🌙 💕');}
+function startSex(A){const q=A&&A.q,c=q&&q.c;if(!A||A.k!=='bed'||!c||!c.fem||c.rel!=='namorando'||age(c)<18)return;
+ const willing=angLvl(c)===0&&c.aff>=45&&Math.random()<Math.min(.95,.55+(c.aff-45)/100);
+ if(!willing){bub(q,pick(['Hoje não, amor. Prefiro só descansar ❤️','Gosto de você, mas não quero agora.','Não estou a fim hoje; vamos só ficar juntinhos?'],c));return;}
+ bub(q,pick(['Sim, quero ficar com você ❤️','Quero, amor. Vamos ficar juntinhos 💕'],c));
+ fadeDo(()=>{S.hour=(S.hour+2)%24;addAff(c,4);c.nights=(c.nights||0)+1;save();setTimeout(()=>{if(SOC.act===A)bub(q,pick(['Foi bom ficar pertinho de você ❤️','Adoro passar esse tempo com você 🥰'],c));},700);},'💕 Momento íntimo 💕');}
 /* posicoes (coordenadas da mansao) */
 function placeAct(){const A=SOC.act,q=A.q;const p=S.p;let P,G;
  if(A.k==='bed'){P={x:64.45,z:38.62,psi:-Math.PI/2,lie:1,h:.64};G={x:65.55,z:38.62,psi:-Math.PI/2,lie:1,h:.64};}
