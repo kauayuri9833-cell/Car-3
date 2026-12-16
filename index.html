@@ -7231,10 +7231,10 @@ function startSex(A){const q=A&&A.q,c=q&&q.c;if(!A||A.k!=='bed'||A.intimatePendi
  const willing=angLvl(c)===0&&c.aff>=45&&Math.random()<Math.min(.95,.55+(c.aff-45)/100);
  if(!willing){bub(q,pick(['Hoje não, amor. Prefiro só descansar ❤️','Gosto de você, mas não quero agora.','Não estou a fim hoje; vamos só ficar juntinhos?'],c));return;}
  const duration=5.5;A.intimatePending=1;bub(q,pick(['Quero, vem cá ❤️','Sim, amor. Vamos ficar juntinhos 💕'],c));
- fadeDo(()=>{A.intimatePending=0;A.intimate=duration;},'🌙 Boa noite, amor ❤️',duration*1000-500);}
+ fadeDo(()=>{A.intimatePending=0;A.intimate=duration;},pick(['Nossa... você me deixa sem palavras 😳','Você é impossível, amor 😏'],c),duration*1000-500);}
 /* posicoes (coordenadas da mansao) */
 function placeAct(){const A=SOC.act,q=A.q;const p=S.p;let P,G;
- if(A.k==='bed'){P={x:64.45,z:39.55,psi:-Math.PI/2,lie:1,h:.64};G={x:65.55,z:39.55,psi:-Math.PI/2,lie:1,h:.64};}
+ if(A.k==='bed'){P={x:64.65,z:39.55,psi:-Math.PI/2,lie:1,h:.64};G={x:65.35,z:39.55,psi:-Math.PI/2,lie:1,h:.64};}
  else if(A.k==='sofa'){if(A.lap&&q){P={x:49.72,z:29.0,psi:-Math.PI/2,lie:1,h:.66};G={x:49.5,z:30.95,psi:0,sit:1};}else{P={x:49.55,z:29.75,psi:0,sit:1};G={x:49.55,z:30.75,psi:0,sit:1};}}
  else if(A.k==='shower'){if(q){P={x:69.55,z:49.55,psi:0};G={x:70.75,z:49.35,psi:Math.PI};}else P={x:70.3,z:49.4,psi:Math.PI/2};}
  const E=S.W.estate;const pp=[E.x0+P.x,E.z0+P.z];p.x=pp[0];p.z=pp[1];p.y=hY(pp[0],pp[1]);p.psi=P.psi;p.speed=0;A.P=P;if(S.cam){S.cam.auto=1;}
